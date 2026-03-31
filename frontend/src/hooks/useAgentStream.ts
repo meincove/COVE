@@ -52,6 +52,7 @@ export function useAgentStream() {
         thinking_events: null,
         tools_used: null,
         agenticEvents: [],  // ✨ PHASE 6: Live exploration
+
         questionOptions: null,  // Interactive question options
         vto_image_url: null,
     });
@@ -119,9 +120,33 @@ export function useAgentStream() {
             const decoder = new TextDecoder();
             let buffer = '';
 
+            // Safety timeout to prevent infinite "thinking" state
+            const TIMEOUT_MS = 30000;
+            let timeoutId: NodeJS.Timeout | undefined;
+
+            const resetTimeout = () => {
+                if (timeoutId) clearTimeout(timeoutId);
+                timeoutId = setTimeout(() => {
+                    console.warn('[useAgentStream] Stream timed out - no data received');
+                    if (abortControllerRef.current) abortControllerRef.current.abort();
+                    setState(prev => ({
+                        ...prev,
+                        isStreaming: false,
+                        error: 'Response timed out. Please try again.',
+                    }));
+                }, TIMEOUT_MS);
+            };
+
+            resetTimeout(); // Start timeout
+
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) break;
+                if (done) {
+                    clearTimeout(timeoutId);
+                    break;
+                }
+
+                resetTimeout(); // Reset on data received
 
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n\n');
@@ -153,6 +178,7 @@ export function useAgentStream() {
                 }
             }
             // Stream finished naturally
+            clearTimeout(timeoutId); // Ensure cleared
             setState(prev => ({ ...prev, isStreaming: false }));
         } catch (error: any) {
             if (error.name === 'AbortError') {
