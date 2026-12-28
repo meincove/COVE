@@ -988,8 +988,8 @@ async def rag_query(body: RAGIn):
         # ---- Retrieval ----
         try:
             if USE_KEYWORD_ONLY:
-                docs = search_keyword(
-                    conn, query=body.query, kind="product", top_k=body.top_k
+                docs = await search_keyword(
+                    query=body.query, kind="product", top_k=body.top_k
                 )
             else:
                 docs = await search_hybrid(
@@ -1000,8 +1000,8 @@ async def rag_query(body: RAGIn):
         except Exception as e:
             # Fallback to keyword search if vector/embedding fails
             log.warning(f"⚠️ Search failed (hybrid), falling back to keyword: {e}")
-            docs = search_keyword(
-                conn, query=body.query, kind="product", top_k=body.top_k
+            docs = await search_keyword(
+                query=body.query, kind="product", top_k=body.top_k
             )
 
         emit(
@@ -1556,7 +1556,7 @@ async def rag_canary(limit: int = 0) -> Dict[str, Any]:
 async def rag_debug(body: RAGIn):
     with get_conn() as conn:
         attrs = _parse_query_attrs(conn, body.query)
-        docs = search_keyword(conn, query=body.query, kind="product", top_k=body.top_k)
+        docs = await search_keyword(query=body.query, kind="product", top_k=body.top_k)
 
         return {
             "count": len(docs),
