@@ -37,6 +37,9 @@ export type StreamState = {
     vto_image_url: string | null;
 };
 
+// The AI core sends nothing while a try-on image renders, so allow for a slow one.
+const STREAM_IDLE_TIMEOUT_MS = 120_000;
+
 export function useAgentStream() {
     const [state, setState] = useState<StreamState>({
         thinkingSteps: [],
@@ -95,6 +98,9 @@ export function useAgentStream() {
             vto_image_url: null,
         });
 
+        // Safety timeout to prevent infinite "thinking" state
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
         try {
             const response = await fetch('/api/agent-dev/query-stream', {
                 method: 'POST',
@@ -120,31 +126,24 @@ export function useAgentStream() {
             const decoder = new TextDecoder();
             let buffer = '';
 
-            // Safety timeout to prevent infinite "thinking" state
-            const TIMEOUT_MS = 30000;
-            let timeoutId: NodeJS.Timeout | undefined;
-
             const resetTimeout = () => {
-                if (timeoutId) clearTimeout(timeoutId);
+                clearTimeout(timeoutId);
                 timeoutId = setTimeout(() => {
                     console.warn('[useAgentStream] Stream timed out - no data received');
-                    if (abortControllerRef.current) abortControllerRef.current.abort();
+                    abortController.abort(); // Only this request, never a newer one
                     setState(prev => ({
                         ...prev,
                         isStreaming: false,
                         error: 'Response timed out. Please try again.',
                     }));
-                }, TIMEOUT_MS);
+                }, STREAM_IDLE_TIMEOUT_MS);
             };
 
             resetTimeout(); // Start timeout
 
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) {
-                    clearTimeout(timeoutId);
-                    break;
-                }
+                if (done) break;
 
                 resetTimeout(); // Reset on data received
 
@@ -178,7 +177,6 @@ export function useAgentStream() {
                 }
             }
             // Stream finished naturally
-            clearTimeout(timeoutId); // Ensure cleared
             setState(prev => ({ ...prev, isStreaming: false }));
         } catch (error: any) {
             if (error.name === 'AbortError') {
@@ -190,6 +188,8 @@ export function useAgentStream() {
                 isStreaming: false,
                 error: error.message || 'Something went wrong',
             }));
+        } finally {
+            clearTimeout(timeoutId);
         }
     }, []);
 
