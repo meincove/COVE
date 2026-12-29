@@ -20,6 +20,10 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 ### Limit what a visitor can spend
 - **Decision:** 20 messages a minute per visitor and 500 a day for the whole demo, counted in Redis when there is one. The monthly limit on the OpenRouter key is the hard stop, because no bug in this code can get past it.
 
+### Safe unless told otherwise
+- **Found:** Django's debug mode was on by default, so forgetting one variable on the server would have shown stack traces and settings to visitors and switched off the HTTPS check. The database setting that requires encryption was also being overwritten.
+- **Decision:** debug is off unless `DEBUG=True` is set. Virtual try-on, the most expensive call, has its own limit of 20 a day and only loads images from the catalogue's own host.
+
 ### Never let the browser set a price
 - **Found in review:** shipping used the country and weight the browser sent, so a shopper could pay the German rate for a parcel to Brazil. The checkout button always sent a weight of 0.
 - **Decision:** Stripe only offers countries in the zone that was priced, and weight is counted at 400 g per item until the catalogue stores real weights.
