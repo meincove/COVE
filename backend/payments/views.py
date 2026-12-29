@@ -52,53 +52,6 @@ def _to_cents(val) -> int:
     return int(Decimal(str(val)).quantize(Decimal("0.01")) * 100)
 
 
-@csrf_exempt
-@throttle_classes([ScopedRateThrottle])
-def create_payment_intent(request):
-    if request.method != "POST":
-        return JsonResponse({"error": "POST method only"}, status=405)
-
-    try:
-        data = json.loads(request.body or "{}")
-
-        # ✅ Expect euros in decimal (e.g., 49.99) and convert to cents
-        raw_amount = data.get("amount", 49.99)  
-        try:
-            # Ensure integer cents
-            amount_cents = int(round(float(raw_amount) * 100))
-        except (ValueError, TypeError):
-            return JsonResponse({"error": "Invalid amount"}, status=400)
-
-        currency = data.get("currency", "eur")
-
-        # Optional metadata for reconciliation
-        metadata = {
-            "order_id": str(data.get("order_id", "")),
-            "clerk_user_id": str(data.get("clerk_user_id", "")),
-            "guest_session_id": str(data.get("guest_session_id", "")),
-            "user_email": str(data.get("user_email", "")),
-        }
-        # Merge in any extra metadata safely
-        if isinstance(data.get("metadata"), dict):
-            metadata.update(data["metadata"])
-
-        # ✅ Create PaymentIntent with amount in cents
-        intent = stripe.PaymentIntent.create(
-            amount=amount_cents,
-            currency=currency,
-            metadata=metadata,
-            automatic_payment_methods={"enabled": True},  # allow multiple payment types
-        )
-
-        return JsonResponse({"clientSecret": intent.client_secret})
-
-    except Exception as e:
-        log.exception("create_payment_intent failed")
-        return JsonResponse({"error": "payment_intent_creation_failed"}, status=400)
-
-create_payment_intent.throttle_scope = "payment_intent"
-
-
 CHECKOUT_TTL_SECONDS = 31 * 60
 
 

@@ -6,6 +6,8 @@ Provides order confirmation email resending.
 """
 import logging
 
+from app.core.auth_context import shopper_auth_headers
+
 from .config import ToolsConfig
 from .types import EmailSendConfirmationInput, EmailSendConfirmationOutput, EmailSendConfirmationData
 from .http_client import get_http_client, ToolsHTTPError
@@ -73,7 +75,8 @@ async def email_send_order_confirmation(payload: EmailSendConfirmationInput) -> 
         # Call Django send-receipt endpoint
         response = await client.post(
             ToolsConfig.ORDERS_SEND_RECEIPT_URL,
-            json_data=request_data
+            json_data=request_data,
+            headers=shopper_auth_headers()
         )
         
         # Extract response data
