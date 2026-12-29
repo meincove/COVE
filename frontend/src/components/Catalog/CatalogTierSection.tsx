@@ -1,7 +1,7 @@
 // src/components/Catalog/CatalogTierSection.tsx
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useInView } from 'react-intersection-observer'
 
 import {
@@ -27,6 +27,11 @@ interface CatalogTierSectionProps {
 const formatTierLabel = (tierKey: string) =>
   tierKey.charAt(0).toUpperCase() + tierKey.slice(1)
 
+const onResize = (changed: () => void) => {
+  window.addEventListener('resize', changed)
+  return () => window.removeEventListener('resize', changed)
+}
+
 export default function CatalogTierSection({
   tierKey,
   index,
@@ -42,16 +47,16 @@ export default function CatalogTierSection({
   const activeFit = filtersForTier.fit ?? null
   const activeMaterial = filtersForTier.material ?? null
 
-  const [isFilterOpen, setIsFilterOpen] = useState(false)
+  // On a phone the panel covers the products, so it opens only when asked
+  const isWide = useSyncExternalStore(onResize, () => window.innerWidth >= 768, () => false)
+  const [filterChoice, setFilterChoice] = useState<boolean | null>(null)
+  const isFilterOpen = filterChoice ?? isWide
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
 
   const { ref: inViewRef, inView } = useInView({
     threshold: 0.55,
     triggerOnce: false,
   })
-
-  // On a phone the panel covers the products, so it opens only when asked
-  useEffect(() => setIsFilterOpen(window.matchMedia('(min-width: 768px)').matches), [])
 
   useEffect(() => {
     if (inView && onInView) onInView(tierKey)
@@ -156,7 +161,7 @@ export default function CatalogTierSection({
         >
           <button
             type="button"
-            onClick={() => setIsFilterOpen((prev) => !prev)}
+            onClick={() => setFilterChoice(!isFilterOpen)}
             className="
               text-xs px-4 py-1.5 rounded-full
               border border-slate-500/60
