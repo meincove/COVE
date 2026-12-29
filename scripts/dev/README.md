@@ -1,0 +1,1 @@
+Old debugging and one-off scripts, kept for reference. They are not part of the app and are not maintained. Run one from its service folder, for example: `cd cove-ai-core && PYTHONPATH=. python ../scripts/dev/ai-core/debug_intent.py`.
