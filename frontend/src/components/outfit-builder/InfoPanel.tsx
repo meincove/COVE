@@ -1,6 +1,51 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useOutfitStore } from '@/hooks/useOutfitStore';
-import { Shirt, Ruler, Palette, Info } from 'lucide-react';
+import ProductConfigurator from '@/components/product/ProductConfigurator';
+import { Shirt, Info } from 'lucide-react';
+
+type Color = { variantId: string; colorName: string; hex: string; images: string[]; sizes: Record<string, number> };
+type Product = {
+    name: string; tier: string; type: string; fit?: string | null; material: string;
+    price: number; description: string; affiliateUrl?: string; colors: Color[];
+};
+
+// Real colours, sizes and stock. The AI core's items carry only a title, price and image.
+function ProductOptions({ slug }: { slug: string }) {
+    const [product, setProduct] = useState<Product | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [colorIndex, setColorIndex] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetch(`/api/catalog/product?slug=${encodeURIComponent(slug)}`, { signal: controller.signal })
+            .then(res => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+            .then(({ product }) => (product.colors.length ? setProduct(product) : setFailed(true)))
+            .catch(err => { if (err.name !== 'AbortError') setFailed(true); });
+        return () => controller.abort();
+    }, [slug]);
+
+    if (failed) return <p className="text-sm text-gray-600">We couldn&apos;t load this product&apos;s sizes and colours.</p>;
+    if (!product) return <p className="text-sm text-gray-500" role="status">Loading sizes and colours…</p>;
+
+    const color = product.colors[colorIndex];
+    return (
+        <>
+            <ProductConfigurator
+                {...product}
+                fit={product.fit || ''}
+                sizes={color.sizes}
+                defaultColor={color}
+                variantId={color.variantId}
+                selectedColorIndex={colorIndex}
+                setSelectedColorIndex={setColorIndex}
+                initialQuantity={1}
+            />
+            <p className="text-sm text-gray-600 leading-relaxed">{product.description}</p>
+            <Link href={`/product/${slug}`} className="text-sm font-medium underline">View product page</Link>
+        </>
+    );
+}
 
 const InfoPanel: React.FC = () => {
     const { categories, anchoredItem } = useOutfitStore();
@@ -42,60 +87,11 @@ const InfoPanel: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-900 leading-tight mb-2">{item.title}</h2>
-                    <p className="text-xl font-medium text-blue-600">${item.price}</p>
+                    <p className="text-xl font-medium text-gray-700">€{item.price.toFixed(2)}</p>
+                    {item.stylist_note && <p className="mt-2 text-sm text-gray-600">{item.stylist_note}</p>}
                 </div>
 
-                {/* Colors (Mock) */}
-                <div>
-                    <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3 flex items-center gap-2">
-                        <Palette className="w-4 h-4" /> Available Colors
-                    </h3>
-                    <div className="flex gap-3">
-                        {['#000000', '#1a365d', '#555555', '#ffffff'].map((c, i) => (
-                            <div
-                                key={i}
-                                className="w-8 h-8 rounded-full border border-gray-200 shadow-sm cursor-pointer hover:scale-110 transition-transform ring-offset-2 hover:ring-2 ring-blue-500"
-                                style={{ backgroundColor: c }}
-                            />
-                        ))}
-                    </div>
-                </div>
-
-                {/* Size Chart (Mock) */}
-                <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                    <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3 flex items-center gap-2">
-                        <Ruler className="w-4 h-4" /> Size & Fit
-                    </h3>
-                    <p className="text-sm text-gray-600 mb-4">True to size. Based on your profile, <strong>Medium</strong> is recommended.</p>
-                    <div className="grid grid-cols-4 gap-2 text-center text-xs text-gray-500">
-                        <div className="font-medium p-1 border-b">Size</div>
-                        <div className="font-medium p-1 border-b">Chest</div>
-                        <div className="font-medium p-1 border-b">Length</div>
-                        <div className="font-medium p-1 border-b">Sleeve</div>
-
-                        <div className="p-1">S</div><div className="p-1">36-38"</div><div className="p-1">27"</div><div className="p-1">32"</div>
-                        <div className="p-1 font-bold text-black bg-white rounded shadow-sm">M</div><div className="p-1 font-bold text-black bg-white rounded shadow-sm">39-41"</div><div className="p-1 font-bold text-black bg-white rounded shadow-sm">28"</div><div className="p-1 font-bold text-black bg-white rounded shadow-sm">33"</div>
-                        <div className="p-1">L</div><div className="p-1">42-44"</div><div className="p-1">29"</div><div className="p-1">34"</div>
-                    </div>
-                </div>
-
-                {/* Description */}
-                <div>
-                    <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-2">About Item</h3>
-                    <p className="text-sm text-gray-600 leading-relaxed">
-                        {item.stylist_note || "A versatile piece perfect for your curated outfit. Crafted with premium materials for comfort and style."}
-                    </p>
-                </div>
-            </div>
-
-            {/* Actions */}
-            <div className="p-4 border-t border-gray-200 bg-gray-50 flex gap-3">
-                <button className="flex-1 bg-black text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors shadow-lg shadow-black/10">
-                    Add to Cart
-                </button>
-                <button className="px-4 py-3 bg-white text-black border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors">
-                    Save
-                </button>
+                <ProductOptions key={item.slug} slug={item.slug} />
             </div>
         </div>
     );
