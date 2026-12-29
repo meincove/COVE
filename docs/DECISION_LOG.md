@@ -2,6 +2,31 @@
 
 Why things are the way they are. Newest day first. Numbers were measured, and the method is given.
 
+## 29 December 2026: putting it online
+
+### Render, described in one file
+- **Decision:** `render.yaml` describes both services, and secrets are typed into Render's own page. The shared service key is generated there and passed between the services, so nobody has to handle it except once for Vercel.
+- **Rehearsed:** built and started both services from clean installs against an empty database before the first deploy.
+- **Trade-off:** the free plan sleeps after 15 idle minutes, so the first visitor waits about a minute.
+
+### Fit the AI core into 512 MB
+- **Found:** it reached 511 MB after its first request, and Render stops a service at 512. The error reporter was importing every AI library installed, including five the code never uses.
+- **Decision:** remove the unused libraries and turn that behaviour off. Memory levels off at about 405 MB over 32 requests. LiteLLM alone takes about 180 MB, so it is the next thing to cut if this gets tight.
+
+### Pin the versions
+- **Found:** the AI core accepted any newer version of its libraries, so a deploy could break without a code change. It also relied on `tenacity` only because LangChain happened to install it.
+- **Decision:** pin the versions the tests ran with, and declare `tenacity`.
+
+### Never lose live stock to a deploy
+- **Decision:** the catalogue loads only into an empty shop, in one transaction. The search index is rebuilt on every deploy, so it always matches the catalogue file.
+
+### A receipt must not hold up a payment
+- **Found:** receipts are sent inside the Stripe webhook with no timeout, and free Render services cannot send email, so every paid order would have hung. A failed email was also recorded as sent.
+- **Decision:** a 10-second limit, no attempt when email is not set up, and "sent" only when it was. Stripe can email its own receipts.
+
+### Error reports without personal data
+- **Decision:** Sentry gets no request bodies, variables or service key. Checked by sending a real failure to a local receiver and searching it for the key, the shopper's token and the chat text.
+
 ## 29 December 2026: who may see an order
 
 ### Dashboard built from what already exists
@@ -80,5 +105,6 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 - **Decision:** list them, and check by installing into an empty environment.
 
 ## Known and not fixed yet
+- The search index keeps the catalogue file's stock numbers, and sales never update them. The assistant can suggest a sold-out size; checkout uses live stock and refuses it.
 - Collaborative filtering imports the Django project from inside the AI core, which cannot work once the two are deployed separately.
 - The catalogue has no shoes, but the outfit builder looks for tops, bottoms and shoes.

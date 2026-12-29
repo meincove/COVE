@@ -395,6 +395,9 @@ def _send_order_receipt(order_id: int, resend: bool = False) -> None:
         return
     if not resend and order.receipt_emailed:
         return
+    if not settings.EMAIL_HOST_USER:
+        log.info("Email is not set up, no receipt for order %s", order.id)
+        return
 
     items = list(order.items.values("variant_id", "size", "color", "quantity", "price"))
     ctx = {
@@ -423,11 +426,11 @@ def _send_order_receipt(order_id: int, resend: bool = False) -> None:
     msg.attach_alternative(html_body, "text/html")
 
     try:
-        # Keep fail_silently=True so webhooks aren’t blocked by SMTP hiccups.
-        msg.send(fail_silently=True)
+        msg.send()
     except Exception:
         # Best-effort logging; won’t crash the webhook.
         log.exception("Failed to send receipt email for order %s", order.id)
+        return
 
     # Mark as sent (normal path); resends don’t need to change this flag.
     if not order.receipt_emailed:

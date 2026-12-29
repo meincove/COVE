@@ -55,6 +55,10 @@ npm run dev
 
 To complete test orders, forward Stripe events with `stripe listen --forward-to localhost:8001/api/payments/webhook/` and put the secret it prints in `backend/.env`.
 
+## Deploy
+
+[render.yaml](render.yaml) sets up both Python services on Render: **New > Blueprint**, pick this repository, and fill in the values it asks for. The frontend runs on Vercel and needs every variable in `frontend/.env.example`: the backend's Render address wherever it says port 8001, the AI core's for `AI_CORE_URL`, and the same `SERVICE_KEY` as the two services. If the AI core's first build fails because the database tables are missing, the backend was still creating them: deploy the AI core again.
+
 ## Tests
 
 ```bash

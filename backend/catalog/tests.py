@@ -1,8 +1,13 @@
 """What a stranger may do to the API."""
+import json
+import tempfile
+from io import StringIO
+
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import URLPattern, get_resolver
 
-from catalog.models import Brand, ProductMasterGroup
+from catalog.models import Brand, ProductMasterGroup, SizeStockPrice
 
 # Every view a visitor may write to without signing in. Adding one is a decision, not an accident.
 PUBLIC_WRITES = {
@@ -54,3 +59,16 @@ class PublicSurfaceTests(TestCase):
     def test_debug_and_identity_routes_are_gone(self):
         for path in ("/api/debug/brands/", "/api/debug/products/", "/tools/identity.resolve", "/admin/"):
             self.assertEqual(self.client.get(path).status_code, 404, path)
+
+
+class LoadCatalogTests(TestCase):
+    def test_if_empty_loads_once_and_then_keeps_live_stock(self):
+        products = [{"groupId": "G_1", "variantId": "V-1", "price": 10, "sizes": {"M": 5}}]
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            json.dump(products, f)
+            f.flush()
+            load = lambda: call_command("load_catalog", file=f.name, if_empty=True, stdout=StringIO())
+            load()
+            SizeStockPrice.objects.update(quantity=2)
+            load()
+        self.assertEqual(SizeStockPrice.objects.get().quantity, 2)

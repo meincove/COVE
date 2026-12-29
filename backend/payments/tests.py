@@ -251,6 +251,13 @@ class WebhookTests(PaymentsTestCase):
         self.assertEqual(order.user_email, "ada@example.com")
         self.assertEqual([m.to for m in mail.outbox], [["ada@example.com"]])
 
+    def test_unsent_receipt_is_not_marked_as_sent(self):
+        self.checkout(ONE_OF_EACH)
+        with mock.patch("payments.views.EmailMultiAlternatives.send", side_effect=TimeoutError), self.assertLogs("", "ERROR"):
+            response = self.webhook("checkout.session.completed", self.session_object())
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(Order.objects.get().receipt_emailed)
+
     def test_stock_is_subtracted_once_across_checkout_and_webhook(self):
         self.checkout(ONE_OF_EACH)
         self.webhook("checkout.session.completed", self.session_object())

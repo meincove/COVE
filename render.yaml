@@ -1,0 +1,55 @@
+# Render Blueprint: the Django API and the AI core. The frontend runs on Vercel.
+# Values marked `sync: false` are typed into Render's own page once and never stored here.
+services:
+  - type: web
+    name: cove-shop-api
+    runtime: python
+    region: frankfurt
+    plan: free
+    branch: develop
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py migrate && python manage.py load_catalog --file data/productVariantsFlat_final.json --if-empty
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /healthz/
+    envVars:
+      - { key: PYTHON_VERSION, value: 3.11.11 }
+      - { key: ENV, value: production }
+      - { key: USE_RDS, value: "1" }
+      - { key: ALLOWED_HOSTS, value: cove-shop-api.onrender.com }
+      - { key: DJANGO_SECRET_KEY, generateValue: true }
+      - { key: SERVICE_KEY, generateValue: true }
+      - { key: DATABASE_URL, sync: false }
+      - { key: CORS_ALLOWED_ORIGINS, sync: false }  # the shop's address, e.g. https://example.vercel.app
+      - { key: STRIPE_SUCCESS_URL, sync: false }    # <shop>/payment/result?session_id={CHECKOUT_SESSION_ID}
+      - { key: STRIPE_CANCEL_URL, sync: false }     # <shop>/checkout
+      - { key: CLERK_FRONTEND_API, value: outgoing-gar-4341.clerk.accounts.dev }  # public
+      - { key: CLERK_SECRET_KEY, sync: false }
+      - { key: STRIPE_SECRET_KEY, sync: false }
+      - { key: STRIPE_WEBHOOK_SECRET, sync: false }
+      - { key: SENTRY_DSN, sync: false }
+
+  - type: web
+    name: cove-shop-ai
+    runtime: python
+    region: frankfurt
+    plan: free
+    branch: develop
+    rootDir: cove-ai-core
+    # Rebuilds the search index on every deploy, so it always matches the catalogue file.
+    buildCommand: pip install -r requirements.txt && python scripts/generate_embeddings.py && python -m app.ingest --embed-missing
+    # One worker: 512 MB fits one, and the request limits are counted per process.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /healthz
+    envVars:
+      - { key: PYTHON_VERSION, value: 3.11.11 }
+      - { key: ENV, value: production }
+      - { key: PORT, value: "8000" }  # the AI core calls itself on this port
+      - { key: DJANGO_BASE_URL, value: https://cove-shop-api.onrender.com }
+      - { key: GEN_MODEL, value: openrouter:openai/gpt-4o-mini }
+      - { key: EMBED_MODEL, value: openrouter:openai/text-embedding-3-small }
+      - key: SERVICE_KEY
+        fromService: { type: web, name: cove-shop-api, envVarKey: SERVICE_KEY }
+      - key: PG_DSN
+        fromService: { type: web, name: cove-shop-api, envVarKey: DATABASE_URL }
+      - { key: OPENROUTER_API_KEY, sync: false }
+      - { key: SENTRY_DSN, sync: false }
