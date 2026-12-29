@@ -1,1 +1,5 @@
 old
+new-gpt-4o-mini AGENT_V2=1 AGENT_MODEL=openai/gpt-4o-mini
+new-haiku-5.5 AGENT_V2=1 AGENT_MODEL=anthropic/claude-haiku-5.5
+new-deepseek-v4.1-flash AGENT_V2=1 AGENT_MODEL=deepseek/deepseek-v4.1-flash
+new-mistral-5-flash AGENT_V2=1 AGENT_MODEL=mistralai/mistral-5-flash

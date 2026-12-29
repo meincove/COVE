@@ -2,7 +2,7 @@
 
 Why things are the way they are. Newest day first. Numbers were measured, and the method is given.
 
-## 29 December 2026: the next assistant (decided, not built yet)
+## 29 December 2026: the next assistant (built behind a switch, old one still live)
 
 ### What a chat turn does today
 - **Measured** with a scripted model, so it shows the flow and not answer quality: a product search makes seven model calls in a row, and "hi" makes five. The classifier runs twice, and it is always told "no products shown yet", because products shown are saved only on a route the shop does not use.
@@ -23,6 +23,20 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 
 ### How it will be judged
 - The same benchmark runs on both versions, and the new one replaces the old one only if it wins. Outfits are compared blind, against a described shopper. With 10 follow-up conversations, one answer moves the score by 10 points, so this is a safety check and not proof.
+
+### Five tools were enough
+- **Planned:** about nine. **Built:** search, outfit, size chart, orders, and reply.
+- **Why:** the shop already saved every product it showed with the chat history, and the old assistant never read it. Those products now go into the prompt in order, with live price and stock, so "the cheapest of those, in M?" takes one model call and no lookup. The four policies are about 100 words, so they sit in the prompt too. Cart and checkout are fields of the reply, because they are something to offer the shopper and not something to look up.
+- **The guest's cart is left out on purpose:** the server does not know what a guest added outside the chat, so the assistant links to the bag instead of describing it.
+
+### A reply is checked before the shopper sees it
+- **Decision:** the model has to answer through `reply`, and code compares products, sizes, quantities and every euro amount with what the tools returned. A wrong reply goes back to the model with the reason. After four model calls the shopper gets the products without the model's words.
+- **Found by a test:** the guard's own error message repeated the invented price, which made the same lie count as "known" on the second try. Error messages are now kept apart from facts.
+- **Limit:** words such as "warm" or "elegant" are not checked, only facts that can be looked up.
+
+### Price and stock from the checkout's own table
+- **Decision:** the search joins the index (what a product is) with the table the checkout uses (price, sizes left), in one query. The index kept its own copy of the stock, which never changed after a sale.
+- **Trade-off:** the AI core now reads a Django table directly. Both share one database, and a call to Django for every search would be slower.
 
 ### Measure the old assistant first
 - **Decision:** 50 requests, written before the new assistant existed, run against a real AI core with real models. Code scores them against the catalogue file: type, colour, price, size in stock, budget, the right product in the cart, and no price that comes from nowhere.
