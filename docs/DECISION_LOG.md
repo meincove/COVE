@@ -24,6 +24,12 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 ### How it will be judged
 - The same benchmark runs on both versions, and the new one replaces the old one only if it wins. Outfits are compared blind, against a described shopper. With 10 follow-up conversations, one answer moves the score by 10 points, so this is a safety check and not proof.
 
+### Measure the old assistant first
+- **Decision:** 50 requests, written before the new assistant existed, run against a real AI core with real models. Code scores them against the catalogue file: type, colour, price, size in stock, budget, the right product in the cart, and no price that comes from nowhere.
+- **Why no model as judge:** a judge makes mistakes of its own, and "is this under 60 euros" needs no opinion. The cost is that taste is not scored; outfits are compared by people, blind.
+- **Where:** a GitHub job, started by adding the `benchmark` label to a pull request. The model key stays a GitHub secret, and each run uses its own empty shop, so live data is never touched.
+- **Limit:** the same person wrote the test and the assistant, and one run varies by a few cases.
+
 ## 29 December 2026: three repairs to the current chat
 
 ### The chat never starts a payment
