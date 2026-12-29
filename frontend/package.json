@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test src/lib/wardrobe.test.ts",
+    "test": "node --test src/lib/*.test.ts src/lib/catalog/*.test.ts",
     "generate:catalog": "node scripts/generateCatalogData.js"
   },
   "dependencies": {
