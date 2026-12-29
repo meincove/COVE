@@ -194,6 +194,28 @@ class CheckoutTests(PaymentsTestCase):
         _, create = self.checkout(ONE_OF_EACH[:1], key="k", guestSessionId="guest-2")
         create.assert_called_once()
 
+    def test_checkout_status(self):
+        def get(session_id, **stripe_reply):
+            with mock.patch("stripe.checkout.Session.retrieve", **stripe_reply):
+                return self.client.get("/api/payments/checkout-status/", {"session_id": session_id})
+
+        paid = SimpleNamespace(status="complete", payment_status="paid", customer_details={"email": "ada@example.com"})
+        self.assertEqual(get("cs_1", return_value=paid).json(), {"status": "complete", "paymentStatus": "paid"})
+        self.assertEqual(get("pi_1", return_value=paid).status_code, 400)
+        unknown = stripe.error.InvalidRequestError("No such session", "id")
+        self.assertEqual(get("cs_x", side_effect=unknown).status_code, 404)
+        self.assertEqual(get("cs_1", side_effect=stripe.error.APIConnectionError("down")).status_code, 502)
+
+    def test_adding_twice_fills_one_cart_and_checkout_uses_it(self):
+        for variant in ("TEE-1", "HOOD-1"):
+            self.client.post("/tools/cart.add", {"variantId": variant, "size": "M", "guestSessionId": "guest-1"},
+                             content_type="application/json")
+        self.assertEqual(Cart.objects.count(), 1)
+        cart = self.client.get("/tools/cart.get", {"guestSessionId": "guest-1"}).json()
+        self.assertEqual([i["variantId"] for i in cart["items"]], ["TEE-1", "HOOD-1"])
+        _, create = self.checkout([])
+        self.assertEqual(len(create.call_args.kwargs["line_items"]), 2)
+
 
 class WebhookTests(PaymentsTestCase):
     @override_settings(AUTO_RESTOCK_ON_REFUND=True)

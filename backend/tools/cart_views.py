@@ -22,7 +22,7 @@ def _serialize_cart(cart: Cart) -> Dict[str, Any]:
     items = []
     total = 0.0
     
-    for item in cart.items.select_related('variant', 'variant__product').all():
+    for item in cart.items.select_related('variant', 'variant__product').order_by('pk'):
         variant = item.variant
         product = variant.product
         
@@ -59,6 +59,15 @@ def _serialize_cart(cart: Cart) -> Dict[str, Any]:
         "itemCount": sum(i["quantity"] for i in items),
     }
 
+def _find_cart(clerk_user_id, guest_session_id) -> Optional[Cart]:
+    """The shopper's cart. Checkout picks it the same way."""
+    if clerk_user_id:
+        return Cart.objects.filter(clerk_user_id=clerk_user_id).first()
+    if guest_session_id:
+        return Cart.objects.filter(guest_session_id=guest_session_id).first()
+    return None
+
+
 def _get_or_create_cart(data: Dict[str, Any]) -> Cart:
     cart_id = data.get("cartId")
     
@@ -67,7 +76,11 @@ def _get_or_create_cart(data: Dict[str, Any]) -> Cart:
             return Cart.objects.get(cart_id=cart_id)
         except Cart.DoesNotExist:
             pass
-            
+    else:
+        cart = _find_cart(data.get("clerkUserId"), data.get("guestSessionId"))
+        if cart:
+            return cart
+
     # Create new cart
     new_id = cart_id or str(uuid.uuid4())
     cart = Cart.objects.create(
@@ -189,11 +202,7 @@ def cart_get(request):
         return Response({"detail": "clerkUserId or guestSessionId required"}, status=400)
     
     # Try to find existing cart
-    cart = None
-    if clerk_user_id:
-        cart = Cart.objects.filter(clerk_user_id=clerk_user_id).first()
-    elif guest_session_id:
-        cart = Cart.objects.filter(guest_session_id=guest_session_id).first()
+    cart = _find_cart(clerk_user_id, guest_session_id)
     
     if not cart:
         # Return empty cart
@@ -224,11 +233,7 @@ def cart_clear(request):
         return Response({"detail": "clerkUserId or guestSessionId required"}, status=400)
     
     # Find cart
-    cart = None
-    if clerk_user_id:
-        cart = Cart.objects.filter(clerk_user_id=clerk_user_id).first()
-    elif guest_session_id:
-        cart = Cart.objects.filter(guest_session_id=guest_session_id).first()
+    cart = _find_cart(clerk_user_id, guest_session_id)
     
     if cart:
         # Delete all cart items
