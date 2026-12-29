@@ -13,7 +13,8 @@ This will:
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 import json
-from catalog.models import ProductMasterGroup, ColorGroup, ProductImage, SizeStockPrice
+from django.utils.text import slugify
+from catalog.models import Brand, ProductMasterGroup, ColorGroup, ProductImage, SizeStockPrice
 from pathlib import Path
 
 
@@ -23,15 +24,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--file', type=str, required=True, help='Catalog JSON file path')
         parser.add_argument('--append', action='store_true', help='Append to existing data (default: clear first)')
-        parser.add_argument('--if-empty', action='store_true', help='Do nothing if products exist, so a deploy keeps live stock')
+        parser.add_argument('--if-empty', action='store_true', help='If products exist, only refresh brands and photos, so a deploy keeps live stock')
         parser.add_argument('--dry-run', action='store_true', help='Validate without saving')
 
     @transaction.atomic  # a load that stops halfway leaves the old catalogue in place
     def handle(self, *args, **options):
-        if options['if_empty'] and ProductMasterGroup.objects.exists():
-            self.stdout.write('Products exist, nothing to load')
-            return
-
         catalog_path = Path(options['file'])
         
         if not catalog_path.exists():
@@ -49,6 +46,12 @@ class Command(BaseCommand):
             self._validate_products(products)
             return
         
+        self._load_brands(products)
+        if options['if_empty'] and ProductMasterGroup.objects.exists():
+            self._refresh_photos(products)
+            self.stdout.write('Products exist, refreshed brands and photos only')
+            return
+
         # Clear existing data
         if not options['append']:
             self.stdout.write('🗑️  Clearing existing products...')
@@ -90,6 +93,21 @@ class Command(BaseCommand):
         else:
             self.stdout.write(self.style.SUCCESS('✅ Schema validation passed'))
     
+    def _load_brands(self, products):
+        ids = {p.get('brandId', 'COVE') for p in products}
+        Brand.objects.bulk_create((Brand(brand_id=i, brand_name=i, slug=slugify(i)) for i in ids), ignore_conflicts=True)
+
+    def _refresh_photos(self, products):
+        """Match photos to the file. Variants that are not in the file keep theirs."""
+        photos = {p['variantId']: p.get('images', []) for p in products}
+        stored = {}
+        for variant_id, name in ProductImage.objects.filter(variant_id__in=photos).values_list('variant_id', 'image_name'):
+            stored.setdefault(variant_id, []).append(name)
+        known = ColorGroup.objects.filter(variant_id__in=photos).values_list('variant_id', flat=True)
+        changed = [v for v in known if photos[v] and photos[v] != stored.get(v)]
+        ProductImage.objects.filter(variant_id__in=changed).delete()
+        ProductImage.objects.bulk_create(ProductImage(variant_id=v, image_name=name) for v in changed for name in photos[v])
+
     def _load_products(self, products):
         """Load products to database"""
         stats = {"groups": 0, "variants": 0, "images": 0, "sizes": 0}
