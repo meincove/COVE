@@ -18,6 +18,7 @@ from app.vector.store import get_conn_sync
 log = logging.getLogger("cove.agent")
 
 # The search index says what a product is; the checkout's table says what it costs and which sizes are left.
+# shortcut: one price per product, as in all of today's catalogue. Return a price per size once a brand prices sizes apart.
 PRODUCTS = """
     SELECT * FROM (
         SELECT d.id, d.url, d.meta, d.embedding, d.title || ' ' || d.text AS words, live.price, live.sizes
