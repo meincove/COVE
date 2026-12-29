@@ -1,6 +1,6 @@
 
 import { create } from "zustand"
-import { persist } from "zustand/middleware"
+import { createJSONStorage, persist } from "zustand/middleware"
 import type { CatalogCard } from "@/types/product"
 
 interface ProductStore {
@@ -18,6 +18,7 @@ export const useProductStore = create<ProductStore>()(
     }),
     {
       name: "cove-product", // key in localStorage
+      storage: createJSONStorage(() => window.localStorage), // newer Node versions have a broken localStorage of their own
     }
   )
 )

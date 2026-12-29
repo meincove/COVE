@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 export type SavedOutfit = { id: string; createdAt: string; slugs: string[] };
 
@@ -31,6 +31,6 @@ export const useWardrobeStore = create<WardrobeState>()(
         }),
       removeOutfit: (id) => set((s) => ({ outfits: s.outfits.filter((o) => o.id !== id) })),
     }),
-    { name: "cove_wardrobe" },
+    { name: "cove_wardrobe", storage: createJSONStorage(() => window.localStorage) },
   ),
 );
