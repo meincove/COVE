@@ -2,10 +2,9 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { motion } from "framer-motion"
-import { useAuthModal } from "@/context/AuthModalContext"
 import ParticleWave from "@/components/ParticleWave"
 import CountUp from "@/components/CountUp"
-import { ArrowRight, Sparkles, ShoppingBag, Truck, Building2, Shirt, ShieldCheck, Wand2 } from "lucide-react"
+import { ArrowRight, Sparkles, ShoppingBag, Truck, Shirt, ShieldCheck, Wand2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 // The brands in the catalogue
@@ -16,21 +15,11 @@ const BRANDS = [
 
 export default function WelcomePage() {
   const router = useRouter()
-  const { openAuthModal } = useAuthModal()
 
-  const handleEnter = (target: "shop" | "platform") => {
-    // Open the new AuthModal directly
-    const destination = target === "shop" ? "/shopping" : "/partner-onboarding"
-
-    // Set storage for redirect flow if needed, though context handles some of this
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('cove_selected_path', target === "shop" ? "shopping" : "platform")
-      localStorage.setItem('cove_destination', destination)
-    }
-
-    // Shoppers can browse without an account; partners need one
-    if (target === "shop") router.push(destination)
-    else openAuthModal("sign-up", destination)
+  const enterShop = () => {
+    localStorage.setItem('cove_selected_path', "shopping")
+    localStorage.setItem('cove_destination', "/shopping")
+    router.push("/shopping")
   }
 
   // Scroll progress tracking for ParticleWave animation
@@ -96,7 +85,7 @@ export default function WelcomePage() {
 
                 <div className="mt-8 sm:mt-10 md:mt-12 flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
                   <motion.button
-                    onClick={() => handleEnter("shop")}
+                    onClick={enterShop}
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
                     className="group flex items-center gap-2 rounded-full bg-black px-5 sm:px-6 py-2.5 sm:py-3 text-sm font-medium text-white shadow-lg shadow-black/20 transition-all hover:bg-gray-800"
@@ -258,23 +247,6 @@ export default function WelcomePage() {
           </motion.div>
         </div>
 
-        {/* Partner CTA */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.3 }}
-          className="mt-10 sm:mt-16 text-center"
-        >
-          <p className="text-sm sm:text-base text-gray-500 mb-3 sm:mb-4">Are you a brand looking to grow?</p>
-          <button
-            onClick={() => handleEnter("platform")}
-            className="inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 border-2 border-gray-300 rounded-full text-sm sm:text-base font-medium hover:border-black hover:bg-black hover:text-white transition-all"
-          >
-            <Building2 className="h-4 w-4 sm:h-5 sm:w-5" />
-            Become a Partner
-          </button>
-        </motion.div>
       </section>
 
 
