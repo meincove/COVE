@@ -113,8 +113,9 @@ export default function ShoppingPageClient() {
                     if (cancelled) return
                     setAllProducts(first.products)
                     setStatus("ready")
-                    const rest = await Promise.all(Array.from({ length: first.pages - 1 }, (_, i) => fetchPage(i + 2)))
-                    if (!cancelled) setAllProducts([...first.products, ...rest.flatMap((r) => r.products)])
+                    // A page that fails is left out: its products are still in search and on the category pages
+                    const rest = await Promise.allSettled(Array.from({ length: first.pages - 1 }, (_, i) => fetchPage(i + 2)))
+                    if (!cancelled) setAllProducts([...first.products, ...rest.flatMap((r) => r.status === "fulfilled" ? r.value.products : [])])
                 } catch (error) {
                     console.error('[ShoppingPageClient] Fetch error:', error)
                     if (!cancelled) setStatus("error") // shown only while there are no products at all
