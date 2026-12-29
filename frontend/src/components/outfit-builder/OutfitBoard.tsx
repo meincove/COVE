@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, Search, Sparkles, ShoppingBag } from "lucide-react";
+import { Check, Heart, Search, Sparkles, ShoppingBag } from "lucide-react";
 import { useOutfitStore, ProductCandidate } from "@/hooks/useOutfitStore";
+import { useWardrobeStore } from "@/store/wardrobeStore";
 import BrandSelectionStep from "@/components/cove-ai/BrandSelectionStep";
 import GenderSelectionStep from "@/components/cove-ai/GenderSelectionStep";
 
@@ -114,6 +115,10 @@ export default function OutfitBoard({
 
     const currentOutfitItems = outfits[`outfit_${activeOutfit}`] || [];
 
+
+    const { outfits: savedOutfits, saveOutfit } = useWardrobeStore();
+    const isSaved = (items: ProductCandidate[]) =>
+        savedOutfits.some(o => o.slugs.length === items.length && items.every(i => o.slugs.includes(i.slug)));
 
     // State for image generation simulation
     const [generatingId, setGeneratingId] = useState<string | null>(null);
@@ -297,11 +302,11 @@ export default function OutfitBoard({
                                                     ? 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-200'
                                                     : 'bg-neutral-900 text-white hover:bg-black border border-neutral-900'
                                                 }`}
-                                            disabled={!hasItems}
-                                            onClick={() => window.open('/shopping', '_blank')}
+                                            disabled={!hasItems || isSaved(items)}
+                                            onClick={() => saveOutfit(items.map(i => i.slug))}
                                         >
-                                            {isPremium ? <Sparkles className="w-3.5 h-3.5" /> : <ShoppingBag className="w-3.5 h-3.5" />}
-                                            Browse the shop
+                                            <Heart className="w-3.5 h-3.5" />
+                                            {isSaved(items) ? "Saved to your outfits" : "Save outfit"}
                                         </button>
                                     </div>
                                 </div>

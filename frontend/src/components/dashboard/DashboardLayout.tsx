@@ -47,7 +47,7 @@ export default function DashboardLayout({
     user: propUser
 }: DashboardLayoutProps) {
     const { user: clerkUser, isLoaded } = useUser();
-    const { signOut } = useClerk();
+    const { signOut, openUserProfile } = useClerk();
     const router = useRouter();
     const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
@@ -57,7 +57,7 @@ export default function DashboardLayout({
     return (
         <div className="min-h-screen bg-neutral-50 flex">
             {/* Sidebar */}
-            <aside className="w-64 bg-white border-r border-gray-100 flex flex-col fixed h-screen">
+            <aside className="w-64 bg-white border-r border-gray-100 hidden md:flex flex-col fixed h-screen">
                 {/* Logo */}
                 <div className="p-6 border-b border-gray-100">
                     <button
@@ -135,23 +135,37 @@ export default function DashboardLayout({
             </aside>
 
             {/* Main Content */}
-            <main className="flex-1 ml-64">
+            <main className="flex-1 min-w-0 md:ml-64">
                 {/* Top Bar */}
-                <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between px-8 sticky top-0 z-40">
+                <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 md:px-8 sticky top-0 z-40">
                     <div>
                         <h1 className="text-xl font-bold text-gray-900">
                             {navItems.find(item => item.id === activeTab)?.label || "Dashboard"}
                         </h1>
                     </div>
                     <div className="flex items-center gap-4">
-                        <button className="p-2 rounded-full hover:bg-gray-100 transition">
+                        <button onClick={() => openUserProfile()} aria-label="Account settings" className="p-2 rounded-full hover:bg-gray-100 transition">
                             <Settings className="h-5 w-5 text-gray-500" />
                         </button>
                     </div>
                 </header>
 
+                {/* On phones these tabs replace the sidebar */}
+                <nav className="md:hidden flex gap-2 overflow-x-auto no-scrollbar px-4 py-3 bg-white border-b border-gray-100">
+                    {navItems.map((item) => (
+                        <button
+                            key={item.id}
+                            onClick={() => onTabChange?.(item.id)}
+                            className={`shrink-0 px-4 py-2 rounded-full text-sm font-medium ${activeTab === item.id ? "bg-black text-white" : "bg-gray-100 text-gray-600"}`}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                    <button onClick={() => signOut()} className="shrink-0 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600">Sign Out</button>
+                </nav>
+
                 {/* Page Content */}
-                <div className="p-8">
+                <div className="p-4 md:p-8">
                     {children}
                 </div>
             </main>

@@ -2,38 +2,16 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Heart, ShoppingBag, Trash2, Bell, BellOff, TrendingDown } from "lucide-react";
+import Link from "next/link";
+import { Heart, Package, ShoppingBag, Trash2 } from "lucide-react";
+import type { Product } from "@/lib/wardrobe";
+import { useWardrobeStore } from "@/store/wardrobeStore";
+import { formatCurrency } from "@/utils/money";
 
-interface WishlistItem {
-    id: string;
-    name: string;
-    brand: string;
-    price: number;
-    originalPrice?: number;
-    imageUrl?: string;
-    inStock: boolean;
-    priceDropped?: boolean;
-}
+export default function WishlistSection({ items }: { items: Product[] }) {
+    const toggleWish = useWardrobeStore((s) => s.toggleWish);
+    const inStock = (p: Product) => Object.values(p.sizes).some((n) => n > 0);
 
-interface WishlistSectionProps {
-    items?: WishlistItem[];
-    onRemove?: (id: string) => void;
-    onAddToCart?: (id: string) => void;
-}
-
-// Mock data
-const mockItems: WishlistItem[] = [
-    { id: "1", name: "Oversized Wool Coat", brand: "COS", price: 299, originalPrice: 350, inStock: true, priceDropped: true },
-    { id: "2", name: "Leather Chelsea Boots", brand: "Dr. Martens", price: 180, inStock: true },
-    { id: "3", name: "Cashmere Sweater", brand: "Everlane", price: 150, inStock: false },
-    { id: "4", name: "Tailored Trousers", brand: "Theory", price: 265, inStock: true },
-];
-
-export default function WishlistSection({
-    items = mockItems,
-    onRemove,
-    onAddToCart
-}: WishlistSectionProps) {
     return (
         <div className="space-y-6">
             {/* Stats */}
@@ -50,11 +28,11 @@ export default function WishlistSection({
                 <div className="h-10 w-px bg-gray-200" />
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center">
-                        <TrendingDown className="h-5 w-5 text-green-500" />
+                        <Package className="h-5 w-5 text-green-500" />
                     </div>
                     <div>
-                        <p className="text-2xl font-bold text-gray-900">{items.filter(i => i.priceDropped).length}</p>
-                        <p className="text-sm text-gray-500">Price Drops</p>
+                        <p className="text-2xl font-bold text-gray-900">{items.filter(inStock).length}</p>
+                        <p className="text-sm text-gray-500">In Stock</p>
                     </div>
                 </div>
             </div>
@@ -63,7 +41,7 @@ export default function WishlistSection({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {items.map((item, idx) => (
                     <motion.div
-                        key={item.id}
+                        key={item.slug}
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: idx * 0.05 }}
@@ -71,19 +49,11 @@ export default function WishlistSection({
                     >
                         {/* Image */}
                         <div className="aspect-square bg-gray-100 relative">
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <Heart className="h-12 w-12 text-gray-200" />
-                            </div>
+                            <img src={item.colors[0]?.images[0]} alt={item.name} className="absolute inset-0 w-full h-full object-cover" />
 
                             {/* Badges */}
                             <div className="absolute top-3 left-3 flex flex-col gap-2">
-                                {item.priceDropped && (
-                                    <span className="bg-green-500 text-white text-xs font-medium px-2 py-1 rounded-full flex items-center gap-1">
-                                        <TrendingDown className="h-3 w-3" />
-                                        Price Drop
-                                    </span>
-                                )}
-                                {!item.inStock && (
+                                {!inStock(item) && (
                                     <span className="bg-gray-800 text-white text-xs font-medium px-2 py-1 rounded-full">
                                         Out of Stock
                                     </span>
@@ -92,8 +62,9 @@ export default function WishlistSection({
 
                             {/* Remove Button */}
                             <button
-                                onClick={() => onRemove?.(item.id)}
-                                className="absolute top-3 right-3 p-2 bg-white/90 rounded-full hover:bg-red-50 hover:text-red-500 transition opacity-0 group-hover:opacity-100"
+                                onClick={() => toggleWish(item.slug)}
+                                aria-label={`Remove ${item.name} from wishlist`}
+                                className="absolute top-3 right-3 p-2 bg-white/90 rounded-full hover:bg-red-50 hover:text-red-500 transition"
                             >
                                 <Trash2 className="h-4 w-4" />
                             </button>
@@ -104,24 +75,16 @@ export default function WishlistSection({
                             <p className="text-sm text-gray-500">{item.brand}</p>
                             <p className="font-medium text-gray-900 truncate mt-0.5">{item.name}</p>
                             <div className="flex items-center gap-2 mt-2">
-                                <span className="font-bold text-gray-900">${item.price}</span>
-                                {item.originalPrice && (
-                                    <span className="text-sm text-gray-400 line-through">${item.originalPrice}</span>
-                                )}
+                                <span className="font-bold text-gray-900">{formatCurrency(item.price)}</span>
                             </div>
 
-                            {/* Add to Cart */}
-                            <button
-                                onClick={() => onAddToCart?.(item.id)}
-                                disabled={!item.inStock}
-                                className={`w-full mt-3 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition ${item.inStock
-                                        ? "bg-black text-white hover:bg-gray-800"
-                                        : "bg-gray-100 text-gray-400 cursor-not-allowed"
-                                    }`}
+                            <Link
+                                href={`/product/${item.slug}`}
+                                className="w-full mt-3 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-2 bg-black text-white hover:bg-gray-800 transition"
                             >
                                 <ShoppingBag className="h-4 w-4" />
-                                {item.inStock ? "Add to Cart" : "Notify When Available"}
-                            </button>
+                                Choose size
+                            </Link>
                         </div>
                     </motion.div>
                 ))}
@@ -132,7 +95,7 @@ export default function WishlistSection({
                 <div className="text-center py-16">
                     <Heart className="h-16 w-16 mx-auto text-gray-300 mb-4" />
                     <h3 className="text-lg font-medium text-gray-900">Your wishlist is empty</h3>
-                    <p className="text-gray-500 mt-1">Save items you love to keep track of them.</p>
+                    <p className="text-gray-500 mt-1">Tap the heart on any product to save it here.</p>
                 </div>
             )}
         </div>

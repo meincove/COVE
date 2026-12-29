@@ -6,6 +6,7 @@ import type React from 'react'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { Heart } from 'lucide-react'
+import { useWardrobeStore } from '@/store/wardrobeStore'
 // import ThumbnailDock from '@/components/common/ThumbnailDock'
 import CoveSuggestionPill, {
   SuggestionVariant,
@@ -15,6 +16,7 @@ import type { ColorTheme } from '@/utils/colorThemes'
 type CardMode = 'normal' | 'hero'
 
 interface CatalogCardBaseProps {
+  slug: string
   layoutKey: string | number
   name: string
   tier: string
@@ -57,6 +59,7 @@ const LONG_PRESS_MS = 1200
 const MOVE_TOLERANCE_PX = 10
 
 export default function CatalogCardBase({
+  slug,
   name,
   tier,
   type,
@@ -74,7 +77,8 @@ export default function CatalogCardBase({
 }: CatalogCardBaseProps) {
   const hasImages = images.length > 0
   const imageBg = getSoftBackground(primaryHex)
-  const [liked, setLiked] = useState(false)
+  const liked = useWardrobeStore((s) => s.wishlist.includes(slug))
+  const toggleWish = useWardrobeStore((s) => s.toggleWish)
 
   // ---- long-press tracking ----
   const timeoutRef = useRef<number | null>(null)
@@ -170,7 +174,7 @@ export default function CatalogCardBase({
 
             <motion.button
               type="button"
-              onClick={() => setLiked((prev) => !prev)}
+              onClick={() => toggleWish(slug)}
               whileTap={{ scale: 0.8 }}
               className="
                 pointer-events-auto ml-auto

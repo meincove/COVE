@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Minus, Plus, Heart, ExternalLink } from 'lucide-react'
 import clsx from 'clsx'
 import { useCartStore } from '@/store/cartStore'
+import { useWardrobeStore } from '@/store/wardrobeStore'
 import { trackAddToCart } from '@/utils/analytics'
 
 type Color = {
@@ -16,6 +17,7 @@ type Color = {
 }
 
 type ProductConfiguratorProps = {
+  slug: string
   sizes: Record<string, number>
   colors: Color[]
   defaultColor: Color
@@ -36,6 +38,7 @@ type ProductConfiguratorProps = {
 }
 
 export default function ProductConfigurator({
+  slug,
   sizes,
   colors,
   defaultColor,
@@ -57,7 +60,8 @@ export default function ProductConfigurator({
     defaultSelectedSize ?? null
   )
   const [quantity, setQuantity] = useState<number>(initialQuantity)
-  const [liked, setLiked] = useState(false)
+  const liked = useWardrobeStore((s) => s.wishlist.includes(slug))
+  const toggleWish = useWardrobeStore((s) => s.toggleWish)
   const [stockAlert, setStockAlert] = useState('')
   const router = useRouter()
 
@@ -278,8 +282,8 @@ export default function ProductConfigurator({
 
           {/* Like */}
           <button
-            onClick={() => setLiked(!liked)}
-            aria-label="Like"
+            onClick={() => toggleWish(slug)}
+            aria-label="Wishlist"
             aria-pressed={liked}
             className="h-12 w-12 flex items-center justify-center rounded-full border border-gray-200 text-gray-400 hover:text-red-500 hover:border-red-200 hover:bg-red-50 transition-colors"
           >

@@ -33,6 +33,7 @@ function ProductOptions({ slug }: { slug: string }) {
         <>
             <ProductConfigurator
                 {...product}
+                slug={slug}
                 fit={product.fit || ''}
                 sizes={color.sizes}
                 defaultColor={color}

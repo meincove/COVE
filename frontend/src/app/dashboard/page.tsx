@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 import { useAuth, useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
+import ErrorState from '@/components/ui/ErrorState';
+import LoadingState from '@/components/ui/LoadingState';
+import { useWardrobe } from '@/hooks/useWardrobe';
 import { syncClerkUserToBackendClientSide } from '@/lib/syncUser';
 
 // Dashboard Components
@@ -20,6 +23,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('overview');
   const [synced, setSynced] = useState(false);
+  const wardrobe = useWardrobe();
 
   // Redirect if not signed in
   useEffect(() => {
@@ -59,19 +63,19 @@ export default function DashboardPage() {
   const renderContent = () => {
     switch (activeTab) {
       case 'overview':
-        return <BuyerDashboardOverview user={user} />;
+        return <BuyerDashboardOverview user={user} wardrobe={wardrobe} onTabChange={setActiveTab} />;
       case 'closet':
-        return <ClosetGrid />;
+        return <ClosetGrid items={wardrobe.closet} />;
       case 'outfits':
-        return <SavedOutfits />;
+        return <SavedOutfits outfits={wardrobe.outfits} products={wardrobe.products} />;
       case 'orders':
-        return <OrderHistory />;
+        return <OrderHistory orders={wardrobe.orders} products={wardrobe.products} />;
       case 'wishlist':
-        return <WishlistSection />;
+        return <WishlistSection items={wardrobe.wishlist} />;
       case 'profile':
-        return <StyleProfile />;
+        return <StyleProfile closet={wardrobe.closet} wishlist={wardrobe.wishlist} />;
       default:
-        return <BuyerDashboardOverview user={user} />;
+        return <BuyerDashboardOverview user={user} wardrobe={wardrobe} onTabChange={setActiveTab} />;
     }
   };
 
@@ -81,7 +85,12 @@ export default function DashboardPage() {
       onTabChange={setActiveTab}
       user={user}
     >
-      {renderContent()}
+      {wardrobe.error && (
+        <div className="mb-6">
+          <ErrorState title="We couldn't load your orders" message="Your wishlist and outfits are still here." onRetry={wardrobe.reload} />
+        </div>
+      )}
+      {wardrobe.loading ? <LoadingState title="Loading your wardrobe" rows={4} /> : renderContent()}
     </DashboardLayout>
   );
 }
