@@ -6,6 +6,7 @@
 import { useRef, useState, useEffect } from 'react'
 import CatalogModalRoot from '@/components/Catalog/CatalogModalRoot'
 import CatalogTierSection from '@/components/Catalog/CatalogTierSection'
+import { resolveImgPath } from '@/lib/catalog/shared'
 import type { CatalogData, CatalogCard, ProductColor } from '@/types/product'
 import type { TierFilters, TierFilterState, TierKey } from '@/types/filters'
 
@@ -54,7 +55,7 @@ function groupProductsByBrand(products: any[]): Record<string, CatalogCard[]> {
       colorName: v.color_name,
       hex: v.hex,
       variantId: v.variant_id,
-      images: v.images?.map((img: any) => img.image_name) || [],
+      images: v.images?.map((img: any) => resolveImgPath(img.image_name)) || [],
       sizes: {},
       slug: v.slug
     })) || []

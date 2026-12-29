@@ -30,9 +30,11 @@ export const FALLBACK_IMG =
     <circle cx="92" cy="92" r="18" fill="#e5e7eb"/>
   </svg>`)
 
-export function resolveImgPath(raw?: string | null) {
+export function resolveImgPath(raw?: string | null, width = 800) {
     if (!raw) return FALLBACK_IMG
     const s = String(raw)
+    // Pexels originals are megabytes; it resizes on request
+    if (s.startsWith("https://images.pexels.com/") && !s.includes("?")) return `${s}?auto=compress&cs=tinysrgb&w=${width}`
     if (s.startsWith("http")) return s
     if (s.startsWith("data:image")) return s
     if (s.startsWith("/")) return s
