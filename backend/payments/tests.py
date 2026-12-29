@@ -162,6 +162,38 @@ class CheckoutTests(PaymentsTestCase):
             self.assertEqual(sent["automatic_tax"], {"enabled": automatic})
             self.assertEqual("tax_rates" in sent["line_items"][0], not automatic)
 
+    def test_shipping_cannot_be_priced_for_a_nearer_country(self):
+        for country, allowed, refused in (("DE", "DE", "FR"), ("FR", "IT", "BR"), ("US", "BR", "DE")):
+            _, create = self.checkout(ONE_OF_EACH[:1], country=country)
+            countries = create.call_args.kwargs["shipping_address_collection"]["allowed_countries"]
+            self.assertIn(allowed, countries)
+            self.assertNotIn(refused, countries)
+
+    def test_the_browser_cannot_lower_the_shipping_weight(self):
+        _, create = self.checkout([{**ONE_OF_EACH[0], "quantity": 5}], totalWeightGrams=0)
+        standard = create.call_args.kwargs["shipping_options"][0]["shipping_rate_data"]
+        self.assertEqual(standard["fixed_amount"]["amount"], 1200)
+
+    def test_simultaneous_requests_for_one_session_reserve_once(self):
+        """Same Stripe session both times, and no cached reply: what a second worker sees."""
+        for _ in range(2):
+            response, _ = self.checkout(ONE_OF_EACH, key="same")
+            self.assertEqual(response.status_code, 200)
+            cache.clear()
+        self.assertEqual(self.stock(self.tee), 9)
+        self.webhook("checkout.session.completed", self.session_object())
+        self.assertEqual(Order.objects.get().items.count(), 3)
+
+    def test_the_same_line_twice_is_merged(self):
+        _, create = self.checkout([ONE_OF_EACH[0], ONE_OF_EACH[0]])
+        self.assertEqual([li["quantity"] for li in create.call_args.kwargs["line_items"]], [2])
+        self.assertEqual(self.stock(self.tee), 8)
+
+    def test_a_reused_key_does_not_reveal_someone_elses_checkout(self):
+        self.checkout(ONE_OF_EACH[:1], key="k")
+        _, create = self.checkout(ONE_OF_EACH[:1], key="k", guestSessionId="guest-2")
+        create.assert_called_once()
+
 
 class WebhookTests(PaymentsTestCase):
     @override_settings(AUTO_RESTOCK_ON_REFUND=True)

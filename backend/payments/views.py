@@ -8,11 +8,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from .models import StripeEvent
 
-from payments.shipping import shipping_amount_for
+from payments.shipping import shipping_amount_for, shipping_zone_for
 from payments.decorators import require_https
 from payments.fulfilment import fail_checkout, fulfil_checkout, refund_order, return_stock
 from payments.utils import sanitize_email, validate_shipping_input
@@ -113,10 +113,14 @@ def _reserve_items(items, buyer, currency, tax_rates):
     Returns (Stripe line items, CheckoutCart field dicts). Raising is what rolls the
     transaction back: returning from inside the atomic block would commit it.
     """
+    quantities = {}
+    for it in items:
+        key = (it["variantId"], it["size"].upper())
+        quantities[key] = quantities.get(key, 0) + int(it["quantity"])
+
     line_items, snapshot_items = [], []
     with transaction.atomic():
-        for it in items:
-            variant_id, size, qty = it["variantId"], it["size"].upper(), int(it["quantity"])
+        for (variant_id, size), qty in quantities.items():
             try:
                 ssp = (
                     SizeStockPrice.objects
@@ -197,13 +201,6 @@ def create_checkout_session(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    # Check cache for duplicate request
-    cache_key = f"checkout_idem:{idem_key}"
-    cached_response = cache.get(cache_key)
-    if cached_response:
-        log.info(f"Idempotent checkout request: {idem_key}")
-        return JsonResponse(cached_response, status=status.HTTP_200_OK)
-    
     serializer = CreateCheckoutSessionSerializer(data=request.data)
     if not serializer.is_valid():
         return JsonResponse({"error": serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
@@ -213,6 +210,12 @@ def create_checkout_session(request):
     clerk_user_id = v.get("clerkUserId") or ""
     guest_session_id = v.get("guestSessionId") or ""
     customer_email_raw = v.get("customer_email") or None
+
+    # Scoped to the buyer, so reusing someone's key cannot return their checkout link.
+    cache_key = f"checkout_idem:{clerk_user_id}:{guest_session_id}:{idem_key}"
+    cached_response = cache.get(cache_key)
+    if cached_response:
+        return JsonResponse(cached_response, status=status.HTTP_200_OK)
     
     # Week 4: If items is empty, fetch from cart (cart-based checkout)
     if not items:
@@ -277,7 +280,8 @@ def create_checkout_session(request):
 
     # ---- SECURITY FIX: Validate shipping inputs ----
     valid, error_msg, sanitized = validate_shipping_input(
-        request.data.get("country") or "DE", request.data.get("totalWeightGrams") or 0
+        # shortcut: 400 g per item, until the catalogue stores weights. Never the browser's number.
+        request.data.get("country") or "DE", 400 * sum(int(it["quantity"]) for it in items)
     )
     if not valid:
         return JsonResponse({"error": "invalid_shipping_input", "details": error_msg}, status=status.HTTP_400_BAD_REQUEST)
@@ -344,14 +348,15 @@ def create_checkout_session(request):
             allow_promotion_codes=True,
             billing_address_collection="auto",
             shipping_address_collection={
-                "allowed_countries": [
+                # Only countries that cost what we quoted, or a shopper could pay the German rate to Brazil.
+                "allowed_countries": [c for c in [
                     # EU-27
                     "AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE",
                     "IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE",
                     # Common worldwide (sample – adjust as needed)
                     "US","CA","GB","AU","NZ","CH","NO","IS","LI","TR","AE","SA","IN","PK","BD",
                     "JP","KR","SG","TH","VN","PH","MY","ID","IL","EG","ZA","BR","AR","CL","MX"
-                    ]
+                    ] if shipping_zone_for(c) == shipping_zone_for(dest_country)]
                 },
             shipping_options=shipping_options,
             # Stripe rejects a session that has both manual tax rates and automatic tax.
@@ -371,9 +376,14 @@ def create_checkout_session(request):
         )
 
         # Persist the snapshot rows keyed by this Checkout Session
-        CheckoutCart.objects.bulk_create(
-            CheckoutCart(checkout_session_id=session.id, **d) for d in snapshot_items
-        )
+        try:
+            with transaction.atomic():
+                CheckoutCart.objects.bulk_create(
+                    CheckoutCart(checkout_session_id=session.id, **d) for d in snapshot_items
+                )
+        except IntegrityError:
+            # A simultaneous request with the same key got this session first and reserved the stock.
+            return_stock(reserved)
 
         response_data = {
             "id": session.id, 
