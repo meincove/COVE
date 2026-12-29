@@ -13,12 +13,17 @@ import httpx
 import uuid
 import base64
 from io import BytesIO
+from urllib.parse import urlsplit
 from PIL import Image
 from typing import Dict, Any, List, Optional
 from app.agents.base_agent import BaseAgent, AgentResult
 from app.core.agent_registry import Agent, registry
+from app.core.auth_context import over_limit
 
 log = logging.getLogger("cove.agents.vto")
+
+CATALOG_IMAGE_HOST = "images.pexels.com"
+TRYONS_PER_DAY = int(os.getenv("AI_TRYONS_PER_DAY", "20"))
 
 # Helper to categorize items
 def get_garment_category(item: Dict[str, Any]) -> str:
@@ -74,75 +79,20 @@ async def compose_outfit_image(top_item: Dict, bottom_item: Dict) -> Optional[st
         return None
 
 async def fetch_image(url: str) -> Optional[Image.Image]:
-    """Helper to fetch image from URL or Local Path"""
-    try:
-        log.info(f"📥 Fetching image: {url}")
-        
-        clean_url = url.split("?")[0]
-        
-        # ✨ LOCAL FILE OPTIMIZATION (Broadened)
-        # 1. Contains /static/
-        # 2. Starts with / (relative)
-        # 3. Contains localhost/127.0.0.1
-        is_local = ("/static/" in clean_url) or clean_url.startswith("/") or \
-                   any(h in clean_url for h in ["localhost", "127.0.0.1", "0.0.0.0"])
-
-        if is_local:
-            # Try to extract the relative path after /static/
-            rel_path = ""
-            if "/static/" in clean_url:
-                rel_path = clean_url.split("/static/")[1]
-            elif clean_url.startswith("/"):
-                # Ensure we don't double-slash or miss static prefix if accidental
-                rel_path = clean_url.lstrip("/")
-
-            # ✨ HARDCODED ABSOLUTE PATH
-            static_root = "/Users/ssg/Desktop/COVE/cove-ai-core/static"
-            
-            import urllib.parse
-            clean_rel_path = urllib.parse.unquote(rel_path).lstrip("/")
-            
-            file_path = os.path.join(static_root, clean_rel_path)
-            
-            # Fuzzy match logic
-            if not os.path.exists(file_path):
-                try:
-                    target_dir = os.path.dirname(file_path)
-                    target_name = os.path.basename(file_path)
-                    uuid_prefix = target_name[:36]
-                    if os.path.exists(target_dir):
-                        for f in os.listdir(target_dir):
-                            if f.startswith(uuid_prefix):
-                                file_path = os.path.join(target_dir, f)
-                                break
-                except Exception as ex:
-                    log.warning(f"Fuzzy match failed: {ex}")
-
-            if os.path.exists(file_path):
-                log.info(f"📂 Reading local image from disk: {file_path}")
-                return Image.open(file_path)
-            else:
-                log.warning(f"⚠️ Local file path absent: {file_path}")
-                return None
-        
-        # Guard: NEVER try to fetch localhost via HTTP (avoids Connection Refused)
-        if "localhost" in url or "127.0.0.1" in url or url.startswith("/"):
-             log.warning(f"🚫 Skipping HTTP fetch for local URL: {url}")
-             return None
-
-        # Standard HTTP Fetch
-        log.info(f"🌐 Fetching via HTTP: {url}")
-        async with httpx.AsyncClient() as client:
-            resp = await client.get(url, timeout=10.0)
-            if resp.status_code == 200:
-                return Image.open(BytesIO(resp.content))
-            else:
-                log.error(f"HTTP Error fetching {url}: {resp.status_code}")
-                return None
-                
-    except Exception as e:
-        log.error(f"Error fetching image {url}: {e}")
+    """Download a catalogue image. The browser sends the URL, so only the catalogue's host is allowed."""
+    parts = urlsplit(url or "")
+    if parts.scheme != "https" or parts.netloc != CATALOG_IMAGE_HOST:
+        log.warning("Refused try-on image from %s", parts.netloc or url)
         return None
+    try:
+        async with httpx.AsyncClient() as client:  # does not follow redirects
+            resp = await client.get(url, timeout=10.0)
+        resp.raise_for_status()
+        return Image.open(BytesIO(resp.content))
+    except Exception as e:
+        log.error("Could not load try-on image: %s", e)
+        return None
+
 
 class VTOAgent(BaseAgent):
     """
@@ -334,6 +284,8 @@ class VTOAgent(BaseAgent):
             # Note: Requires REPLICATE_API_TOKEN in environment
             if not os.getenv("REPLICATE_API_TOKEN"):
                 raise ValueError("REPLICATE_API_TOKEN not set")
+            if over_limit("tryon-day", TRYONS_PER_DAY, 86400):
+                raise ValueError("Try-on has reached its limit for today. Please come back tomorrow.")
 
             # Model ID: yisol/idm-vto
             # See: https://replicate.com/yisol/idm-vto
