@@ -1,5 +1,9 @@
 // frontend/src/hooks/useAgentStream.ts
 import { useState, useRef, useCallback } from 'react';
+import { resolveImgPath } from '@/lib/catalog/shared';
+
+const withSmallImage = <T extends { imageUrl?: string }>(item: T): T =>
+    item.imageUrl ? { ...item, imageUrl: resolveImgPath(item.imageUrl) } : item;
 
 export type ThinkingStep = {
     icon: string;
@@ -212,7 +216,7 @@ export function useAgentStream() {
             case 'items:batch':
                 setState(prev => ({
                     ...prev,
-                    items: [...prev.items, ...data.items],
+                    items: [...prev.items, ...data.items.map(withSmallImage)],
                 }));
                 break;
 
@@ -286,7 +290,7 @@ export function useAgentStream() {
                 const normalizedType = eventType.startsWith('agentic:') ? eventType.replace('agentic:', '') : eventType;
                 setState(prev => ({
                     ...prev,
-                    agenticEvents: [...prev.agenticEvents, { event_type: normalizedType, ...data }],
+                    agenticEvents: [...prev.agenticEvents, { event_type: normalizedType, ...data, ...(data.candidates && { candidates: data.candidates.map(withSmallImage) }) }],
                 }));
                 break;
         }
