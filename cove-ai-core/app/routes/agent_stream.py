@@ -11,6 +11,7 @@ from typing import AsyncGenerator
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
+from app.agent.loop import run_turn
 from app.routes.agent import AgentIn, _agent_query_impl, log
 from app.core.events import set_event_emitter, clear_event_emitter
 from app.core.suggested_actions import get_suggestions_engine
@@ -46,8 +47,11 @@ async def stream_agent_with_events(body: AgentIn) -> AsyncGenerator[str, None]:
         # Set event emitter for this request context
         set_event_emitter(event_handler)
         
-        # Call implementation with trackers
-        agent_task = asyncio.create_task(_agent_query_impl(body, thinking_tracker, tool_tracker))
+        # shortcut: photos still go to the old agent, which has the try-on code. Move them before deleting it.
+        if os.getenv("AGENT_V2") == "1" and not (body.imageUrl or body.imageData):
+            agent_task = asyncio.create_task(run_turn(body))
+        else:
+            agent_task = asyncio.create_task(_agent_query_impl(body, thinking_tracker, tool_tracker))
         
         # Stream events as they arrive
         while not agent_task.done():
@@ -153,6 +157,9 @@ async def stream_agent_with_events(body: AgentIn) -> AsyncGenerator[str, None]:
             'answer': result.answer if hasattr(result, 'answer') else None,
         }
         
+        if (result.debug_plan or {}).get("usage"):
+            done_data["usage"] = result.debug_plan["usage"]
+
         # Add items if they exist in the result
         if hasattr(result, 'items') and result.items:
             done_data['items'] = [item.dict() for item in result.items]

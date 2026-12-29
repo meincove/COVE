@@ -107,3 +107,20 @@ class LLMClient:
         )
 
         return content
+
+
+async def call_tools(messages, tools, model: str, only: str | None = None) -> tuple[dict, dict]:
+    """One model call that has to answer with tool calls. Returns (message, usage)."""
+    choice = {"type": "function", "function": {"name": only}} if only else "required"
+    async with httpx.AsyncClient(timeout=25) as cx:
+        r = await cx.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
+            json={"model": model, "messages": messages, "tools": tools, "tool_choice": choice,
+                  "temperature": 0.2, "max_tokens": 1500},
+        )
+    r.raise_for_status()
+    data = r.json()
+    if not data.get("choices"):  # OpenRouter reports some provider failures with status 200
+        raise RuntimeError(f"model call failed: {data.get('error')}")
+    return data["choices"][0]["message"], data.get("usage") or {}
