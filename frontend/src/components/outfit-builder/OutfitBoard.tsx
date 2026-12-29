@@ -80,7 +80,8 @@ export default function OutfitBoard({
 
     // Flatten and group
     // Flatten and group
-    Object.values(categories).forEach(catState => {
+    // The AI core puts the slot on the event, not on each item
+    Object.entries(categories).forEach(([category, catState]) => {
         // Strategy: Only add items that are officially "selected" or "accepted".
         // Raw candidates from search (status=analyzing/undefined) should NOT be in the billable outfit.
 
@@ -88,7 +89,7 @@ export default function OutfitBoard({
         if (catState.selectedItem) {
             const oid = catState.selectedItem.outfit_id || "outfit_1";
             if (outfits[oid]) {
-                outfits[oid].push(catState.selectedItem);
+                outfits[oid].push({ ...catState.selectedItem, category });
             }
         }
         // 2. Fallback: Check for vetted/accepted candidates (if no single selection yet)
@@ -98,7 +99,7 @@ export default function OutfitBoard({
                 // We do not wait for explicit 'accepted' status
                 const oid = c.outfit_id || "outfit_1";
                 if (outfits[oid]) {
-                    outfits[oid].push(c);
+                    outfits[oid].push({ ...c, category });
                 }
             });
         }
