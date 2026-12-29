@@ -4,6 +4,11 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 
 ## 29 December 2026: who may see an order
 
+### Dashboard built from what already exists
+- **Found:** every section showed the same invented orders, clothes and style analysis to every shopper, and the heart buttons saved nothing.
+- **Decision:** the closet is what the shopper bought, the wishlist and outfits are lists of product slugs, and the style profile is counted from both. Names, prices, photos and stock are always read live, so they cannot go stale.
+- **Trade-off:** the wishlist and saved outfits live in the browser, so they do not follow the shopper to another device. Storing them per account needs a backend table and endpoint.
+
 ### Identity comes from a signed token, never from the request
 - **Found:** anyone could read a shopper's orders and address by sending their email or user ID. An unknown email on `/tools/orders.list` returned every order in the shop. The assistant had the same hole, because it passed on whatever user ID the browser sent.
 - **Decision:** Django verifies the Clerk token's signature and takes the user from it. The assistant forwards the shopper's token and does not decide who they are. The check is in one function, `_orders_visible_to`.

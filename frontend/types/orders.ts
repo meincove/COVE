@@ -3,6 +3,7 @@
 export type OrderItem = {
   id: number;
   product_id: string;
+  slug: string | null; // the product's page, null when no longer sold
   variant_id: string;
   size: string;
   color: string;

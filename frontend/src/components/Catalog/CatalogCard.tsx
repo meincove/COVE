@@ -309,6 +309,7 @@ export default function CatalogCard({
 
   return (
     <CatalogCardBase
+      slug={slug || id}
       layoutKey={layoutKey}
       name={name}
       images={selectedColor.images}

@@ -298,6 +298,7 @@ export default function ProductPage() {
         <div className="col-span-1 lg:col-span-4 xl:col-span-3 relative lg:pr-12">
           <div className="sticky top-24 pl-4">
             <ProductConfigurator
+              slug={product.slug}
               sizes={selectedColor.sizes}
               colors={product.colors}
               defaultColor={selectedColor}

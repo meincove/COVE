@@ -16,6 +16,7 @@ type UiProduct = {
   productId: string;
   slug: string;
   name: string;
+  brand: string;
   tier: string;
   type: string;
   gender?: string;
@@ -144,6 +145,7 @@ export async function GET(req: NextRequest) {
     productId: backendProduct.product_id,
     slug: backendProduct.slug,
     name: backendProduct.name,
+    brand: backendProduct.brand_name,
     tier: backendProduct.tier,
     type: backendProduct.type,
     gender: backendProduct.gender,

@@ -2,78 +2,23 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Package, Truck, CheckCircle, Clock, ChevronRight, ExternalLink } from "lucide-react";
+import Link from "next/link";
+import { Package, CheckCircle, Clock, type LucideIcon } from "lucide-react";
+import type { Wardrobe } from "@/hooks/useWardrobe";
+import { formatCurrency, formatOrderDate, parsePrice } from "@/utils/money";
 
-interface OrderItem {
-    id: string;
-    name: string;
-    price: number;
-    quantity: number;
-    imageUrl?: string;
-}
-
-interface Order {
-    id: string;
-    orderNumber: string;
-    date: string;
-    status: "processing" | "shipped" | "delivered" | "cancelled";
-    total: number;
-    items: OrderItem[];
-    trackingUrl?: string;
-}
-
-interface OrderHistoryProps {
-    orders?: Order[];
-}
-
-// Mock data
-const mockOrders: Order[] = [
-    {
-        id: "1",
-        orderNumber: "COV-2024-001",
-        date: "Jan 15, 2024",
-        status: "delivered",
-        total: 189.99,
-        items: [
-            { id: "a", name: "Classic White Tee", price: 49.99, quantity: 2 },
-            { id: "b", name: "Slim Fit Jeans", price: 89.99, quantity: 1 },
-        ]
-    },
-    {
-        id: "2",
-        orderNumber: "COV-2024-002",
-        date: "Jan 10, 2024",
-        status: "shipped",
-        total: 245.00,
-        trackingUrl: "#",
-        items: [
-            { id: "a", name: "Leather Jacket", price: 245.00, quantity: 1 },
-        ]
-    },
-    {
-        id: "3",
-        orderNumber: "COV-2024-003",
-        date: "Dec 28, 2023",
-        status: "processing",
-        total: 79.99,
-        items: [
-            { id: "a", name: "Canvas Sneakers", price: 79.99, quantity: 1 },
-        ]
-    },
-];
-
-const statusConfig = {
-    processing: { label: "Processing", icon: Clock, color: "text-yellow-600 bg-yellow-50" },
-    shipped: { label: "Shipped", icon: Truck, color: "text-blue-600 bg-blue-50" },
-    delivered: { label: "Delivered", icon: CheckCircle, color: "text-green-600 bg-green-50" },
-    cancelled: { label: "Cancelled", icon: Package, color: "text-red-600 bg-red-50" },
+const statusConfig: Record<string, { label: string; icon: LucideIcon; color: string }> = {
+    PENDING: { label: "Payment pending", icon: Clock, color: "text-yellow-600 bg-yellow-50" },
+    PAID: { label: "Paid", icon: CheckCircle, color: "text-green-600 bg-green-50" },
+    FAILED: { label: "Payment failed", icon: Package, color: "text-red-600 bg-red-50" },
+    REFUNDED: { label: "Refunded", icon: Package, color: "text-gray-600 bg-gray-100" },
 };
 
-export default function OrderHistory({ orders = mockOrders }: OrderHistoryProps) {
+export default function OrderHistory({ orders, products }: Pick<Wardrobe, "orders" | "products">) {
     return (
         <div className="space-y-4">
             {orders.map((order, idx) => {
-                const status = statusConfig[order.status];
+                const status = statusConfig[order.status] ?? statusConfig.PENDING;
                 const StatusIcon = status.icon;
 
                 return (
@@ -88,56 +33,40 @@ export default function OrderHistory({ orders = mockOrders }: OrderHistoryProps)
                         <div className="flex items-start justify-between mb-4">
                             <div>
                                 <div className="flex items-center gap-3">
-                                    <h3 className="font-semibold text-gray-900">{order.orderNumber}</h3>
+                                    <h3 className="font-semibold text-gray-900">Order #{order.id}</h3>
                                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${status.color}`}>
                                         <StatusIcon className="h-3.5 w-3.5" />
                                         {status.label}
                                     </span>
                                 </div>
-                                <p className="text-sm text-gray-500 mt-1">Ordered on {order.date}</p>
+                                <p className="text-sm text-gray-500 mt-1">Ordered on {formatOrderDate(order.created_at)}</p>
                             </div>
                             <div className="text-right">
-                                <p className="font-bold text-gray-900">${order.total.toFixed(2)}</p>
-                                <p className="text-sm text-gray-500">{order.items.length} item{order.items.length > 1 ? 's' : ''}</p>
+                                <p className="font-bold text-gray-900">{formatCurrency(parsePrice(order.total_price))}</p>
+                                <p className="text-sm text-gray-500">{order.items.length} item{order.items.length === 1 ? '' : 's'}</p>
                             </div>
                         </div>
 
                         {/* Items */}
                         <div className="border-t border-gray-100 pt-4 space-y-3">
-                            {order.items.map((item) => (
-                                <div key={item.id} className="flex items-center gap-4">
-                                    <div className="w-14 h-14 bg-gray-100 rounded-xl flex items-center justify-center">
-                                        <Package className="h-6 w-6 text-gray-400" />
+                            {order.items.map((item) => {
+                                const product = item.slug ? products[item.slug] : undefined;
+                                const image = product?.colors.find(c => c.variantId === item.variant_id)?.images[0];
+                                return (
+                                    <div key={item.id} className="flex items-center gap-4">
+                                        <div className="w-14 h-14 bg-gray-100 rounded-xl flex items-center justify-center overflow-hidden">
+                                            {image ? <img src={image} alt="" className="w-full h-full object-cover" /> : <Package className="h-6 w-6 text-gray-400" />}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            {product
+                                                ? <Link href={`/product/${product.slug}`} className="font-medium text-gray-900 hover:underline">{product.name}</Link>
+                                                : <p className="font-medium text-gray-900">{item.product_id}</p>}
+                                            <p className="text-sm text-gray-500">Size {item.size} · Qty {item.quantity}</p>
+                                        </div>
+                                        <p className="font-medium text-gray-900">{formatCurrency(parsePrice(item.price))}</p>
                                     </div>
-                                    <div className="flex-1">
-                                        <p className="font-medium text-gray-900">{item.name}</p>
-                                        <p className="text-sm text-gray-500">Qty: {item.quantity}</p>
-                                    </div>
-                                    <p className="font-medium text-gray-900">${item.price.toFixed(2)}</p>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Actions */}
-                        <div className="border-t border-gray-100 mt-4 pt-4 flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                {order.trackingUrl && (
-                                    <a
-                                        href={order.trackingUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
-                                    >
-                                        <Truck className="h-4 w-4" />
-                                        Track Order
-                                        <ExternalLink className="h-3 w-3" />
-                                    </a>
-                                )}
-                            </div>
-                            <button className="flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-900 transition">
-                                View Details
-                                <ChevronRight className="h-4 w-4" />
-                            </button>
+                                );
+                            })}
                         </div>
                     </motion.div>
                 );

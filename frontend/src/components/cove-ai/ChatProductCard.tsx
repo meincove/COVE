@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { ShoppingCart, Heart, ExternalLink, Sparkles, Check, X, ShoppingBag } from "lucide-react";
 
 import type { AgentItem } from "@/types/agent";
+import { useWardrobeStore } from "@/store/wardrobeStore";
 import type { CartItem } from "@/types/cart";
 import { useCartStore } from "@/store/cartStore";
 import {
@@ -23,7 +24,8 @@ type ChatProductCardProps = {
 export default function ChatProductCard({ item, index = 0 }: ChatProductCardProps) {
   const router = useRouter();
   const [isHovered, setIsHovered] = useState(false);
-  const [isLiked, setIsLiked] = useState(false);
+  const isLiked = useWardrobeStore((s) => s.wishlist.includes(item.slug));
+  const toggleWish = useWardrobeStore((s) => s.toggleWish);
 
   // Start with a cheap synchronous fallback (AgentItem fields only)
   const [resolved, setResolved] = useState<ResolvedProductForChat>(() =>
@@ -176,8 +178,10 @@ export default function ChatProductCard({ item, index = 0 }: ChatProductCardProp
         <button
           onClick={(e) => {
             e.stopPropagation();
-            setIsLiked(!isLiked);
+            toggleWish(item.slug);
           }}
+          aria-label="Wishlist"
+          aria-pressed={isLiked}
           className={`
               absolute top-3 right-3
               h-8 w-8 rounded-full flex items-center justify-center

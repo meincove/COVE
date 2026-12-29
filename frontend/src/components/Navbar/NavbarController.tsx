@@ -171,7 +171,8 @@ export default function NavbarController({ children }: PropsWithChildren<{}>) {
     pathname === "/" ||
     pathname?.startsWith("/shopping") ||
     pathname?.startsWith("/brands") ||
-    pathname?.startsWith("/outfit-builder")
+    pathname?.startsWith("/outfit-builder") ||
+    pathname?.startsWith("/dashboard")
 
   return (
     <>

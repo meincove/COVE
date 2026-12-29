@@ -2,40 +2,31 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Sparkles, Palette, Shirt, Heart, Edit3, TrendingUp } from "lucide-react";
+import { Sparkles, Palette, Shirt, Heart, TrendingUp } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
+import type { Wardrobe } from "@/hooks/useWardrobe";
+import { ranked } from "@/lib/wardrobe";
 
-interface StyleProfileProps {
-    onEditPreferences?: () => void;
-}
-
-// Mock style data (would come from AI analysis)
-const styleData = {
-    styleType: "Modern Minimalist",
-    description: "You gravitate towards clean lines, neutral palettes, and timeless pieces. Quality over quantity is your mantra.",
-    topColors: ["Black", "White", "Navy", "Beige"],
-    preferredBrands: ["COS", "Everlane", "Arket", "Theory"],
-    topCategories: [
-        { name: "Outerwear", percentage: 35 },
-        { name: "Tops", percentage: 28 },
-        { name: "Bottoms", percentage: 22 },
-        { name: "Footwear", percentage: 15 },
-    ],
-    sizes: {
-        tops: "M",
-        bottoms: "32",
-        shoes: "10",
-    },
-    styleInsights: [
-        "You prefer structured silhouettes",
-        "Earth tones appear frequently in your choices",
-        "You value sustainable brands",
-    ]
-};
-
-export default function StyleProfile({ onEditPreferences }: StyleProfileProps) {
+export default function StyleProfile({ closet, wishlist }: Pick<Wardrobe, "closet" | "wishlist">) {
     const { user } = useUser();
     const displayName = user?.firstName || "there";
+
+    const liked = [...closet.map((c) => c.product), ...wishlist];
+    const colors = [...closet.flatMap((c) => c.color ?? []), ...wishlist.flatMap((p) => p.colors[0] ?? [])];
+    const topColors = ranked(colors.map((c) => c.colorName)).slice(0, 5);
+    const topBrands = ranked(liked.map((p) => p.brand)).slice(0, 5);
+    const topTypes = ranked(liked.map((p) => p.type)).slice(0, 4);
+    const topSizes = ranked(closet.map((c) => c.size)).slice(0, 3);
+
+    if (!liked.length) {
+        return (
+            <div className="text-center py-16">
+                <Sparkles className="h-16 w-16 mx-auto text-gray-300 mb-4" />
+                <h3 className="text-lg font-medium text-gray-900">Your style profile starts here</h3>
+                <p className="text-gray-500 mt-1">It builds up from what you buy and what you save to your wishlist.</p>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
@@ -52,15 +43,15 @@ export default function StyleProfile({ onEditPreferences }: StyleProfileProps) {
                 <div className="relative z-10">
                     <div className="flex items-center gap-2 text-white/60 text-sm mb-2">
                         <Sparkles className="h-4 w-4" />
-                        AI-Generated Style Profile
+                        Based on what you bought and saved
                     </div>
                     <h2 className="text-3xl font-bold mb-2">{displayName}'s Style</h2>
-                    <div className="inline-flex items-center gap-2 bg-white/10 rounded-full px-4 py-2 text-lg font-medium">
+                    <div className="inline-flex items-center gap-2 bg-white/10 rounded-full px-4 py-2 text-lg font-medium capitalize">
                         <span className="w-2 h-2 bg-emerald-400 rounded-full" />
-                        {styleData.styleType}
+                        {[topColors[0]?.name, topTypes[0]?.name].filter(Boolean).join(" ")}
                     </div>
                     <p className="mt-4 text-white/70 max-w-xl leading-relaxed">
-                        {styleData.description}
+                        Your most frequent colour and type across {liked.length} item{liked.length === 1 ? "" : "s"}.
                     </p>
                 </div>
             </motion.div>
@@ -78,18 +69,14 @@ export default function StyleProfile({ onEditPreferences }: StyleProfileProps) {
                         <Palette className="h-5 w-5 text-gray-400" />
                         <h3 className="font-semibold text-gray-900">Color Palette</h3>
                     </div>
-                    <div className="flex gap-3">
-                        {styleData.topColors.map((color) => (
-                            <div key={color} className="flex flex-col items-center gap-2">
+                    <div className="flex flex-wrap gap-3">
+                        {topColors.map(({ name }) => (
+                            <div key={name} className="flex flex-col items-center gap-2">
                                 <div
                                     className="w-12 h-12 rounded-xl border border-gray-200 shadow-sm"
-                                    style={{
-                                        backgroundColor: color.toLowerCase() === "beige" ? "#F5F5DC" :
-                                            color.toLowerCase() === "navy" ? "#000080" :
-                                                color.toLowerCase()
-                                    }}
+                                    style={{ backgroundColor: colors.find((c) => c.colorName === name)?.hex }}
                                 />
-                                <span className="text-xs text-gray-500">{color}</span>
+                                <span className="text-xs text-gray-500 capitalize">{name}</span>
                             </div>
                         ))}
                     </div>
@@ -107,12 +94,12 @@ export default function StyleProfile({ onEditPreferences }: StyleProfileProps) {
                         <h3 className="font-semibold text-gray-900">Favorite Brands</h3>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        {styleData.preferredBrands.map((brand) => (
+                        {topBrands.map((brand) => (
                             <span
-                                key={brand}
+                                key={brand.name}
                                 className="px-3 py-1.5 bg-gray-100 rounded-full text-sm font-medium text-gray-700"
                             >
-                                {brand}
+                                {brand.name}
                             </span>
                         ))}
                     </div>
@@ -125,25 +112,16 @@ export default function StyleProfile({ onEditPreferences }: StyleProfileProps) {
                     transition={{ delay: 0.3 }}
                     className="bg-white rounded-2xl border border-gray-100 p-6"
                 >
-                    <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-2">
-                            <Shirt className="h-5 w-5 text-gray-400" />
-                            <h3 className="font-semibold text-gray-900">Your Sizes</h3>
-                        </div>
-                        <button
-                            onClick={onEditPreferences}
-                            className="p-2 hover:bg-gray-100 rounded-full transition"
-                        >
-                            <Edit3 className="h-4 w-4 text-gray-400" />
-                        </button>
+                    <div className="flex items-center gap-2 mb-4">
+                        <Shirt className="h-5 w-5 text-gray-400" />
+                        <h3 className="font-semibold text-gray-900">Sizes You Buy</h3>
                     </div>
-                    <div className="grid grid-cols-3 gap-4">
-                        {Object.entries(styleData.sizes).map(([category, size]) => (
-                            <div key={category} className="text-center">
-                                <div className="w-12 h-12 mx-auto bg-gray-100 rounded-xl flex items-center justify-center font-bold text-gray-900">
-                                    {size}
-                                </div>
-                                <p className="text-xs text-gray-500 mt-2 capitalize">{category}</p>
+                    {topSizes.length === 0 && <p className="text-sm text-gray-500">Appears after your first order.</p>}
+                    <div className="flex gap-4">
+                        {topSizes.map(({ name, count }) => (
+                            <div key={name} className="text-center">
+                                <div className="w-12 h-12 mx-auto bg-gray-100 rounded-xl flex items-center justify-center font-bold text-gray-900">{name}</div>
+                                <p className="text-xs text-gray-500 mt-2">{count} item{count === 1 ? "" : "s"}</p>
                             </div>
                         ))}
                     </div>
@@ -158,10 +136,10 @@ export default function StyleProfile({ onEditPreferences }: StyleProfileProps) {
                 >
                     <div className="flex items-center gap-2 mb-4">
                         <TrendingUp className="h-5 w-5 text-gray-400" />
-                        <h3 className="font-semibold text-gray-900">Wardrobe Composition</h3>
+                        <h3 className="font-semibold text-gray-900">What You Like</h3>
                     </div>
-                    <div className="grid grid-cols-4 gap-4">
-                        {styleData.topCategories.map((cat) => (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {topTypes.map((cat) => (
                             <div key={cat.name}>
                                 <div className="flex items-end gap-2 mb-2">
                                     <span className="text-2xl font-bold text-gray-900">{cat.percentage}%</span>
@@ -174,33 +152,12 @@ export default function StyleProfile({ onEditPreferences }: StyleProfileProps) {
                                         className="h-full bg-black rounded-full"
                                     />
                                 </div>
-                                <p className="text-sm text-gray-500 mt-2">{cat.name}</p>
+                                <p className="text-sm text-gray-500 mt-2 capitalize">{cat.name}</p>
                             </div>
                         ))}
                     </div>
                 </motion.div>
             </div>
-
-            {/* Style Insights */}
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
-                className="bg-amber-50 border border-amber-100 rounded-2xl p-6"
-            >
-                <div className="flex items-center gap-2 mb-3">
-                    <Sparkles className="h-5 w-5 text-amber-600" />
-                    <h3 className="font-semibold text-amber-900">Bubbles' Style Insights</h3>
-                </div>
-                <ul className="space-y-2">
-                    {styleData.styleInsights.map((insight, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-amber-800">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 shrink-0" />
-                            {insight}
-                        </li>
-                    ))}
-                </ul>
-            </motion.div>
         </div>
     );
 }
