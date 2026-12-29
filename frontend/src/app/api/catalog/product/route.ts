@@ -1,5 +1,6 @@
 // src/app/api/catalog/product/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { resolveImgPath } from "@/lib/catalog/shared";
 
 // Type matching the catalog card / product shape we use in the UI
 type UiVariant = {
@@ -130,11 +131,7 @@ export async function GET(req: NextRequest) {
       hex: v.hex,  // Backend returns 'hex' not 'color_hex'
       // Professional Image Handling (Product Page)
       // Backend returns images as objects: {image_name: "url"}
-      images: (v.images || []).map((img: any) => {
-        const imageName = typeof img === 'string' ? img : img.image_name;
-        if (imageName.startsWith('http') || imageName.startsWith('/')) return imageName;
-        return `/clothing-images/${imageName}`;
-      }),
+      images: (v.images || []).map((img: any) => resolveImgPath(typeof img === 'string' ? img : img.image_name, 1200)),
       sizes: perVariantSizes,
       slug: backendProduct.slug,
     };

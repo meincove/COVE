@@ -3,6 +3,7 @@ import { Search, X, Loader2, ArrowRight } from "lucide-react"
 import { AnimatePresence, motion } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { useProductSearch } from "@/hooks/useProductSearch"
+import { resolveImgPath } from "@/lib/catalog/shared"
 
 export type SearchMode = "collapsed" | "expanded"
 
@@ -183,7 +184,7 @@ export default function EnhancedSearchbar({
                                             >
                                                 <div className="w-12 h-12 bg-gray-200 rounded-lg overflow-hidden shrink-0 border border-black/10">
                                                     {img ? (
-                                                        <img src={img} alt={item.name} className="w-full h-full object-cover" />
+                                                        <img src={resolveImgPath(img, 200)} alt={item.name} className="w-full h-full object-cover" />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center text-black/40 text-[9px] font-bold">IMG</div>
                                                     )}
