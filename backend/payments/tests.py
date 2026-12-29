@@ -219,6 +219,13 @@ class CheckoutTests(PaymentsTestCase):
         _, create = self.checkout([])
         self.assertEqual(len(create.call_args.kwargs["line_items"]), 2)
 
+    def test_a_cart_id_alone_does_not_open_an_accounts_cart(self):
+        cart = Cart.objects.create(cart_id="known", clerk_user_id="user_ada")
+        body = {"cartId": "known", "variantId": "TEE-1", "size": "M", "quantity": 2}
+        for path in ("add", "update"):
+            self.client.post(f"/tools/cart.{path}", body, content_type="application/json")
+        self.assertEqual(cart.items.count(), 0)
+
 
 class WebhookTests(PaymentsTestCase):
     @override_settings(AUTO_RESTOCK_ON_REFUND=True)

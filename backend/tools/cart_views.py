@@ -68,14 +68,22 @@ def _find_cart(clerk_user_id, guest_session_id) -> Optional[Cart]:
     return None
 
 
+def _cart_by_id(data: Dict[str, Any]) -> Optional[Cart]:
+    """A signed-in shopper's cart needs their ID too, which owner_only has checked."""
+    cart = Cart.objects.filter(cart_id=data.get("cartId")).first()
+    if cart and cart.clerk_user_id and cart.clerk_user_id != data.get("clerkUserId"):
+        return None
+    return cart
+
+
 def _get_or_create_cart(data: Dict[str, Any]) -> Cart:
     cart_id = data.get("cartId")
     if cart_id:
-        cart = Cart.objects.filter(cart_id=cart_id).first()
+        cart = _cart_by_id(data)
         if cart:
             return cart
 
-    new = {"cart_id": cart_id or str(uuid.uuid4()), "email": data.get("email")}
+    new = {"cart_id": str(uuid.uuid4()), "email": data.get("email")}
     if data.get("clerkUserId"):
         return Cart.objects.get_or_create(clerk_user_id=data["clerkUserId"], defaults=new)[0]
     if data.get("guestSessionId"):
@@ -153,9 +161,11 @@ def cart_update(request):
         return Response({"detail": "cartId, variantId, size required"}, status=400)
         
     try:
-        cart = Cart.objects.get(cart_id=cart_id)
         variant = ColorGroup.objects.get(variant_id=variant_id)
-    except (Cart.DoesNotExist, ColorGroup.DoesNotExist):
+    except ColorGroup.DoesNotExist:
+        variant = None
+    cart = _cart_by_id(data)
+    if not cart or not variant:
         return Response({"detail": "Cart or Variant not found"}, status=404)
         
     try:
