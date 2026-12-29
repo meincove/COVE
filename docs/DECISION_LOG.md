@@ -32,7 +32,8 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 ### A reply is checked before the shopper sees it
 - **Decision:** the model has to answer through `reply`, and code compares products, sizes, quantities and every euro amount with what the tools returned. A wrong reply goes back to the model with the reason. After four model calls the shopper gets the products without the model's words.
 - **Found by a test:** the guard's own error message repeated the invented price, which made the same lie count as "known" on the second try. Error messages are now kept apart from facts.
-- **Limit:** words such as "warm" or "elegant" are not checked, only facts that can be looked up.
+- **Limits:** the check knows which prices are real, not which product a sentence means, and a number the shopper typed may be repeated. Sizes are checked for the cart button, not in the text. The card, the cart and the checkout always use the real price and stock.
+- **Reviewed:** a second model looked for faults before any real use and found twelve, such as the stylist's own comment reaching the shopper unchecked, and the benchmark counting a dead model as a pass.
 
 ### Price and stock from the checkout's own table
 - **Decision:** the search joins the index (what a product is) with the table the checkout uses (price, sizes left), in one query. The index kept its own copy of the stock, which never changed after a sale.

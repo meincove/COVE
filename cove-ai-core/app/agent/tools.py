@@ -41,6 +41,7 @@ FILTERS = {
     "brand": "lower(meta->>'brand') = lower(%s)",
     "material": "meta->>'material' ILIKE '%%' || %s || '%%'",
 }
+LISTS = {"types", "colors", "not_colors", "fits", "patterns"}
 SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL"]
 ORDER = {"price_low": "price, id", "price_high": "price DESC, id"}
 
@@ -53,6 +54,7 @@ def _rows(sql, params=()):
 def _where(filters):
     # Models send "" and [] for "no preference".
     used = {k: v for k, v in filters.items() if k in FILTERS and v not in (None, "", [], 0)}
+    used = {k: [v] if k in LISTS and isinstance(v, str) else v for k, v in used.items()}
     return "".join(f" AND {FILTERS[k]}" for k in used) + " AND sizes IS NOT NULL", list(used.values())
 
 
@@ -123,7 +125,7 @@ def policies():
 async def search_products(query="", sort="relevance", limit=6, **filters):
     """Returns (rows, what the model is told)."""
     vector = (await embed([query]))[0] if query and sort not in ORDER else None
-    rows = await find(filters, vector, query, sort, max(1, min(int(limit), 12)))
+    rows = await find(filters, vector, query, sort, max(1, min(int(limit or 6), 12)))
     if rows:
         return rows, {"products": [card(r) for r in rows]}
 
@@ -150,8 +152,8 @@ def recommend_size(product_type, height_cm, weight_kg, gender="unisex", fit="reg
     kind = CHART_FOR.get(product_type, product_type)
     who = {"male": "men", "female": "women"}.get(gender, "unisex")
     charts = [c for c in _charts() if c["type"] == kind and c["gender"] in (who, "unisex")]
-    if not charts:
-        return {"size": None, "note": "There is no size chart for this. Suggest their usual size, or ask for gender if it is unknown."}
+    if not charts or not height_cm or not weight_kg:
+        return {"size": None, "note": "No size chart, or height or weight is missing. Ask for what is missing (height, weight, gender), or suggest their usual size."}
     chart = next((c for c in charts if c["fit"] == fit), charts[0])
 
     def distance(r):
@@ -163,6 +165,14 @@ def recommend_size(product_type, height_cm, weight_kg, gender="unisex", fit="reg
     fits = sorted((r["size"] for r in chart["ranges"] if distance(r) <= 1), key=SIZE_ORDER.index)
     return {"size": ranked[0]["size"], "sizes_that_fit": fits, "chart": f"{kind}, {chart['gender']}, {chart['fit']} fit",
             "note": None if fits else "These measurements are outside the chart, so this is only the nearest size."}
+
+
+MONEY = re.compile(r"(?:€|EUR|\$)\s?(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)(?:,-)?\s?(?:€|EUR\b|euros?\b)|\b(\d+[.,]\d{2})\b", re.I)
+
+
+def amounts(text):
+    """Everything in a text that reads like a price."""
+    return {round(float(next(filter(None, found)).replace(",", ".")), 3) for found in MONEY.findall(text)}
 
 
 def numbers(text):

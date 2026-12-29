@@ -82,7 +82,11 @@ def test_a_follow_up_sees_what_is_on_screen_with_live_facts(agent):
     {"text": "Look at this.", "product_ids": ["INVENTED"]},
     {"text": "In your bag?", "cart": {"product_id": "H1", "size": "XXL", "quantity": 1}},
     {"text": "In your bag?", "cart": {"product_id": "H1", "size": "M", "quantity": 99}},
+    {"text": "Only 19.99 today!"},
+    {"text": "Only $19.99 today!"},
+    {"text": "It is €39.139."},
     {"text": ""},
+    {"text": ["a list"]},
 ])
 def test_an_untrue_reply_goes_back_to_the_model(agent, bad):
     good = {"text": "This one is €39.13.", "product_ids": ["H1"]}
@@ -122,6 +126,32 @@ def test_an_outfit_over_budget_goes_back_to_the_stylist(agent):
     assert {i.outfit_id for i in out.items} == {"outfit_1"}
 
 
+def test_the_stylist_may_not_state_prices(agent):
+    out = agent("outfit under 150", [
+        [("build_outfit", PIECES)],
+        [("propose", {"outfits": [{"product_ids": ["H1", "P1"], "why": "Only €5.00!"}]})] * 2,  # and answers twice at once
+        [("propose", {"outfits": [{"product_ids": ["H1", "P1"], "why": "calm"}]})],
+        [("reply", {"text": "One look."})]])
+    assert {i.reason for i in out.items} == {"calm"}
+    sent = agent.asked[2]["messages"]
+    assert len(sent[-2]["tool_calls"]) == 1  # a call without an answer is an error for the provider
+
+
+def test_a_product_to_keep_has_to_exist(agent):
+    agent("outfit with this", [[("build_outfit", {**PIECES, "keep_ids": ["NOPE"]})], [("reply", {"text": "Which one?"})]])
+    assert "keep_ids" in agent.asked[1]["messages"][-1]["content"]
+
+
+def test_odd_optional_fields_do_no_harm(agent):
+    out = agent("hoodies", [[("reply", {"text": "This.", "product_ids": ["H1"], "open_bag": "false", "suggestions": 5, "cart": {"product_id": ""}})]], SHOWN)
+    assert out.kind == "recommendations"
+
+
+def test_the_chat_sent_to_the_model_starts_with_the_shopper_and_has_no_repeats(agent):
+    agent("ok", [[("reply", {"text": "Fine."})]], [SHOWN[1], SHOWN[0], SHOWN[1], SHOWN[1]])
+    assert [m["role"] for m in agent.asked[0]["messages"]] == ["system", "user", "assistant", "user"]
+
+
 def test_an_impossible_budget_never_reaches_the_stylist(agent):
     out = agent("outfit for 40", [[("build_outfit", {**PIECES, "budget": 40})], [("reply", {"text": "The cheapest pair is €119.13."})]])
     assert out.kind == "answer" and len(agent.asked) == 2
@@ -131,3 +161,4 @@ def test_size_chart():
     assert tools.recommend_size("hoodie", 180, 75)["size"] == "L"
     assert tools.recommend_size("dress", 180, 75)["size"] is None
     assert tools.recommend_size("hoodie", 210, 150)["note"]
+    assert tools.recommend_size("hoodie", 0, 0)["size"] is None

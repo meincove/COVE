@@ -7,7 +7,7 @@ at once and combines them. Code then checks each outfit's pieces and total.
 import json
 import os
 
-from app.agent.tools import _tool, by_ids, card, embed, find
+from app.agent.tools import _tool, amounts, by_ids, card, embed, find
 from app.providers.llm import call_tools
 
 ROUNDS = 3  # first proposal, plus two for a correction or one more specific search
@@ -58,7 +58,10 @@ def _problems(ids, lists, budget):
 
 async def build_outfit(request, pieces, budget=None, gender=None, size=None, keep_ids=(), background="", usage=None):
     """Returns (outfits, what the agent is told). An outfit is {"rows": [...], "why": str}."""
-    kept = await by_ids(list(keep_ids or []))
+    keep_ids = [keep_ids] if isinstance(keep_ids, str) else list(keep_ids or [])
+    kept = await by_ids(keep_ids)
+    if len(kept) != len(keep_ids):
+        return [], {"outfits": [], "problem": f"keep_ids has to hold product IDs from the results, not {keep_ids}."}
     pieces = [p for p in pieces if not any(k["meta"]["type"] in p["types"] for k in kept)][:4]
     if not pieces:
         return [], {"outfits": [], "problem": "No pieces left to find."}
@@ -99,17 +102,19 @@ async def build_outfit(request, pieces, budget=None, gender=None, size=None, kee
         notes, again = [], answer.get("search_again")
         for n, outfit in enumerate(answer.get("outfits") or [], 1):
             ids = list(dict.fromkeys(outfit.get("product_ids") or []))
-            problem = _problems(ids, lists, budget)
+            why = str(outfit.get("why") or "")
+            problem = _problems(ids, lists, budget) or ("has a price in why, leave prices out" if amounts(why) else None)
             if problem:
                 notes.append(f"Outfit {n} {problem}.")
             else:
-                good.setdefault(frozenset(ids), {"rows": [rows[i] for rows in lists for i in ids if i in rows], "why": outfit.get("why") or ""})
+                good.setdefault(frozenset(ids), {"rows": [rows[i] for rows in lists for i in ids if i in rows], "why": why})
         if again and not good and not searched and 1 <= again.get("piece", 0) <= len(pieces):
             searched, n = True, again["piece"] - 1
             lists[n] = {r["id"]: r for r in await _shortlist(wishes[n], (await embed([again["look_for"]]))[0], again["look_for"])} or lists[n]
             notes.append(f"New list for piece {n + 1}:\n{show(lists[n])}")
         if good or not notes:
             break
+        message["tool_calls"] = calls[:1]  # only the first was read, and every call needs an answer
         messages += [message, {"role": "tool", "tool_call_id": calls[0]["id"], "content": "\n".join(notes)}]
 
     outfits = list(good.values())[:3]
