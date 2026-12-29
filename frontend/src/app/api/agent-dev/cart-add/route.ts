@@ -1,20 +1,11 @@
 // frontend/src/app/api/agent-dev/cart-add/route.ts
 // Direct cart add endpoint for confirmed cart proposals
 import { NextRequest, NextResponse } from "next/server";
-
-const AI_CORE_URL =
-  process.env.AI_CORE_URL ?? "http://127.0.0.1:8000";
+import { aiCore } from "@/lib/server";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-
-    // Forward to AI core cart_add endpoint
-    const res = await fetch(`${AI_CORE_URL}/ai/agent/cart_add`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const res = await aiCore(req, "/ai/agent/cart_add", await req.json());
 
     const data = await res.json().catch(() => ({}));
     return NextResponse.json(data, { status: res.status });

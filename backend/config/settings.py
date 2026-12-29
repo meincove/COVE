@@ -29,6 +29,8 @@ CLERK_WEBHOOK_SECRET = os.getenv("CLERK_WEBHOOK_SECRET")
 # Host of the Clerk app that issues sign-in tokens, e.g. "your-app-1.clerk.accounts.dev".
 # Without it every token is rejected.
 CLERK_FRONTEND_API = os.getenv("CLERK_FRONTEND_API", "")
+# Shared secret that lets the AI core act for a shopper. The same value in all three services.
+SERVICE_KEY = os.getenv("SERVICE_KEY", "")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 
 
@@ -114,7 +116,7 @@ LOGGING = {
 
 
 # --- Host/CORS/CSRF ---------------------------------------------------------
-DEBUG = config("DEBUG", default=True, cast=bool)
+DEBUG = config("DEBUG", default=False, cast=bool)
 
 # Allow both localhost and 127.0.0.1 by default (env can still override)
 ALLOWED_HOSTS = [
@@ -249,15 +251,16 @@ if USE_RDS:
             # Neon-optimized settings:
             conn_max_age=0,  # ← FIX: Disable persistent connections for Neon
             conn_health_checks=True,  # Check connection before use
-            ssl_require=True,
+            ssl_require=not DEBUG,  # a local database has no certificate
         )
     }
     
     # Additional Neon-specific optimizations (connection timeout only)
-    DATABASES["default"]["OPTIONS"] = {
+    # update, not replace: replacing dropped sslmode=require
+    DATABASES["default"].setdefault("OPTIONS", {}).update({
         "connect_timeout": 10,  # Timeout for new connections
         # Note: statement_timeout removed - not supported by Neon pooler
-    }
+    })
     
 else:
     DATABASES = {
@@ -353,6 +356,7 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 if not DEBUG:
     # Force HTTPS (when behind a proxy/PAAS)
     SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/", r"^readiness/"]  # the host's health probe uses plain HTTP
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
     # Strict cookies

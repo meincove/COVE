@@ -36,7 +36,6 @@ import LoadingSkeleton from './LoadingSkeleton';
 import AgenticOutfitBuilder from './AgenticOutfitBuilder';
 import { useOutfitStore, ProductCandidate } from '@/hooks/useOutfitStore';
 import Toast, { ToastType } from "@/components/cove-ai/Toast";
-import { useAgentStreaming } from "@/hooks/useAgentStreaming";
 import { useAgentStream } from "@/hooks/useAgentStream";
 import { useChatHistory } from "@/hooks/useChatHistory";
 import { TypingIndicator, StreamingCursor } from "@/components/cove-ai/TypingIndicator";
@@ -194,14 +193,6 @@ const CoveChatWidget = forwardRef<{
 
   const { guestSessionId, ensureGuestSessionId } = useCartSessionStore();
   const addItem = useCartStore((s) => s.addItem);
-
-  // Week 5: Streaming support (feature flag)
-  const USE_STREAMING = process.env.NEXT_PUBLIC_USE_STREAMING === 'true';  // Week 5: Streaming (optional - feature flagged)
-  const {
-    streamingMessage,
-    isStreaming: isStreamingText,
-    sendStreamingMessage,
-  } = useAgentStreaming();
 
   // Week 6: Real-time thinking progress + ALL response types
   const {

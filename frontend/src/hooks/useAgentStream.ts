@@ -1,6 +1,5 @@
 // frontend/src/hooks/useAgentStream.ts
 import { useState, useRef, useCallback } from 'react';
-import { useAuth } from '@clerk/nextjs';
 
 export type ThinkingStep = {
     icon: string;
@@ -42,7 +41,6 @@ export type StreamState = {
 const STREAM_IDLE_TIMEOUT_MS = 120_000;
 
 export function useAgentStream() {
-    const { getToken } = useAuth();
     const [state, setState] = useState<StreamState>({
         thinkingSteps: [],
         introText: '',
@@ -104,14 +102,9 @@ export function useAgentStream() {
         let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
         try {
-            // Django identifies the shopper from this token, not from clerkUserId. Guests have none.
-            const token = await getToken();
             const response = await fetch('/api/agent-dev/query-stream', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     message,
                     clerkUserId: userId,
@@ -198,7 +191,7 @@ export function useAgentStream() {
         } finally {
             clearTimeout(timeoutId);
         }
-    }, [getToken]);
+    }, []);
 
     const handleEvent = (eventType: string, data: any) => {
         switch (eventType) {

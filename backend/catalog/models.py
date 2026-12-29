@@ -339,6 +339,13 @@ class Cart(models.Model):
     guest_session_id = models.CharField(max_length=100, blank=True, null=True, db_index=True)
     email = models.EmailField(blank=True, null=True)
 
+    class Meta:
+        # One cart per shopper, even when two "add" requests arrive together.
+        constraints = [
+            models.UniqueConstraint(fields=[owner], condition=~models.Q(**{owner: ""}), name=f"one_cart_per_{owner}")
+            for owner in ("clerk_user_id", "guest_session_id")
+        ]
+
     def __str__(self):
         return f"Cart {self.cart_id}"
 

@@ -16,6 +16,19 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 
 - **Checkout too:** starting a checkout for an account needs that account's token. Before, a claimed user ID could open someone's saved cart or put orders in their history.
 
+### Make the AI core private
+- **Found:** anyone could call the AI core directly, name any user, read chat history and profiles, and spend money on models.
+- **Decision:** one chain of trust. The frontend's server checks the Clerk session and sets the user ID itself. The AI core accepts only that server, by shared key. Django requires proof for any account a request names: that shopper's token, or the shared key.
+- **Alternative:** verify Clerk tokens in the AI core too. That repeats the check in a second language stack and still leaves its debug and try-on routes open.
+- **Trade-off:** every message passes through the frontend's server, which limits photo uploads for try-on to a few megabytes on Vercel.
+
+### Limit what a visitor can spend
+- **Decision:** 20 messages a minute per visitor and 500 a day for the whole demo, counted in Redis when there is one. The monthly limit on the OpenRouter key is the hard stop, because no bug in this code can get past it.
+
+### Safe unless told otherwise
+- **Found:** Django's debug mode was on by default, so forgetting one variable on the server would have shown stack traces and settings to visitors and switched off the HTTPS check. The database setting that requires encryption was also being overwritten.
+- **Decision:** debug is off unless `DEBUG=True` is set. Virtual try-on, the most expensive call, has its own limit of 20 a day and only loads images from the catalogue's own host.
+
 ### Never let the browser set a price
 - **Found in review:** shipping used the country and weight the browser sent, so a shopper could pay the German rate for a parcel to Brazil. The checkout button always sent a weight of 0.
 - **Decision:** Stripe only offers countries in the zone that was priced, and weight is counted at 400 g per item until the catalogue stores real weights.
@@ -68,5 +81,4 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 
 ## Known and not fixed yet
 - Collaborative filtering imports the Django project from inside the AI core, which cannot work once the two are deployed separately.
-- A shopper can have several carts, checkout picks one arbitrarily, and carts are not emptied after payment.
 - The catalogue has no shoes, but the outfit builder looks for tops, bottoms and shoes.

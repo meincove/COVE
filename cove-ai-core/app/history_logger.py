@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
+from app.core.auth_context import service_headers
+
 log = logging.getLogger("cove.history")
 
 # Configuration
@@ -68,7 +70,7 @@ async def log_history_event(
     
     try:
         async with httpx.AsyncClient(timeout=3.0) as cx:
-            resp = await cx.post(url, json=payload)
+            resp = await cx.post(url, json=payload, headers=service_headers())
         if resp.status_code >= 300:
             log.warning(
                 "history_log non-2xx (%s): %s",

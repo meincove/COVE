@@ -25,7 +25,7 @@ def token(user="user_ada", key=KEY, kid="k1", **claims):
 
 
 @override_settings(CLERK_FRONTEND_API=DOMAIN, CORS_ALLOWED_ORIGINS=["https://cove.test"], SECURE_SSL_REDIRECT=False)
-class OrderAccessTests(TestCase):
+class SignedInTestCase(TestCase):
     def setUp(self):
         cache.clear()
         clerk.reset_key_cache()
@@ -34,6 +34,11 @@ class OrderAccessTests(TestCase):
         patcher = mock.patch("utils.clerk.requests.get", return_value=jwks)
         self.jwks_get = patcher.start()
         self.addCleanup(patcher.stop)
+
+
+class OrderAccessTests(SignedInTestCase):
+    def setUp(self):
+        super().setUp()
         self.ada = self.order("user_ada", "pi_ada")
         self.bob = self.order("user_bob", "pi_bob")
 

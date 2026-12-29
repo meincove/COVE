@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.providers.llm import LLMClient
 from app.core.rules import get_regex_rules, get_prompt
 from app.config import DJANGO_BASE_URL
+from app.core.auth_context import service_headers
 
 log = logging.getLogger("cove.history")
 
@@ -52,7 +53,7 @@ class HistoryManager:
         try:
             # log.debug(f"Requesting {url} with params={params}")
             async with httpx.AsyncClient(timeout=10) as cx:
-                r = await cx.get(url, params=params)
+                r = await cx.get(url, params=params, headers=service_headers())
             
             if r.status_code != 200:
                 log.warning(f"History fetch non-200 {r.status_code}: {r.text}")
