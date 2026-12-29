@@ -6,7 +6,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src",
     "test": "node --test src/lib/*.test.ts src/lib/catalog/*.test.ts",
     "generate:catalog": "node scripts/generateCatalogData.js"
   },
@@ -48,7 +48,6 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20.19.0",
     "@types/react": "^19",
