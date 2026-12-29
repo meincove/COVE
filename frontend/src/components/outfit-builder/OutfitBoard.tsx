@@ -63,7 +63,7 @@ export default function OutfitBoard({
     // Determine current effective step
     // If events are flowing, we are definitely building.
     const currentStep = 'building';
-    const isBuilding = true;
+    const isBuilding = Object.values(categories).some(c => c.status === 'searching');
 
     // (Handlers removed as they are no longer reachable from UI)
 
@@ -123,14 +123,8 @@ export default function OutfitBoard({
 
     // Helper to group items by slot for a specific outfit
     const getGroupedItems = (items: ProductCandidate[]) => {
-        const groups = {
-            Tops: items.filter(i => ['top', 'tops', 'outerwear'].includes(i.category || '')),
-            Bottoms: items.filter(i => ['bottom', 'bottoms'].includes(i.category || '')),
-            Shoes: items.filter(i => ['shoe', 'shoes'].includes(i.category || ''))
-        };
-        // Catch-all for others
-        const others = items.filter(i => !['top', 'tops', 'outerwear', 'bottom', 'bottoms', 'shoe', 'shoes'].includes(i.category || ''));
-        if (others.length > 0) (groups as any)['Accessories'] = others;
+        const groups: Record<string, ProductCandidate[]> = {};
+        items.forEach(i => (groups[i.category || 'Other'] ??= []).push(i));
         return groups;
     };
 
@@ -164,7 +158,7 @@ export default function OutfitBoard({
                 <div className="flex-1 overflow-y-auto px-1 pb-6 custom-scrollbar">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full">
                         {/* Column 1: Standard Match */}
-                        {[1, 2].map((outfitNum) => {
+                        {[1, 2, 3].filter(n => n < 3 || outfits.outfit_3.length > 0).map((outfitNum) => {
                             const isPremium = outfitNum === 2;
                             const items = outfits[`outfit_${outfitNum}`] || [];
                             const total = outfitTotals[outfitNum - 1] || 0;
@@ -181,7 +175,7 @@ export default function OutfitBoard({
                                             } backdrop-blur-md`}>
                                             {isPremium && <Sparkles className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />}
                                             <span className="text-xs font-bold">
-                                                {isPremium ? "Premium Collection" : "Standard Match"}
+                                                {["Standard Match", "Premium Collection", "Alternative Look"][outfitNum - 1]}
                                             </span>
                                         </div>
                                         {hasItems && (
@@ -307,7 +301,7 @@ export default function OutfitBoard({
                                             onClick={() => window.open('/shopping', '_blank')}
                                         >
                                             {isPremium ? <Sparkles className="w-3.5 h-3.5" /> : <ShoppingBag className="w-3.5 h-3.5" />}
-                                            {isPremium ? "View Premium Details" : "Add Standard Match"}
+                                            Browse the shop
                                         </button>
                                     </div>
                                 </div>
@@ -316,11 +310,8 @@ export default function OutfitBoard({
                     </div>
                 </div>
             ) : (
-                /* Empty State - Transparent */
                 <div className="flex-1 flex items-center justify-center">
-                    <div className="text-center opacity-0">
-                        {/* Hidden until content loads to keep canvas clean */}
-                    </div>
+                    <p className="text-sm text-neutral-500">Tell the stylist what you need. Your outfits will appear here.</p>
                 </div>
             )}
         </div>
