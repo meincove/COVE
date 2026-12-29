@@ -16,6 +16,7 @@ from unittest import mock
 import stripe
 from django.core import mail
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 
 from catalog.models import Cart, CartItem, ColorGroup, ProductMasterGroup, SizeStockPrice
@@ -211,6 +212,8 @@ class CheckoutTests(PaymentsTestCase):
             self.client.post("/tools/cart.add", {"variantId": variant, "size": "M", "guestSessionId": "guest-1"},
                              content_type="application/json")
         self.assertEqual(Cart.objects.count(), 1)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Cart.objects.create(cart_id="second", guest_session_id="guest-1")
         cart = self.client.get("/tools/cart.get", {"guestSessionId": "guest-1"}).json()
         self.assertEqual([i["variantId"] for i in cart["items"]], ["TEE-1", "HOOD-1"])
         _, create = self.checkout([])

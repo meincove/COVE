@@ -70,26 +70,17 @@ def _find_cart(clerk_user_id, guest_session_id) -> Optional[Cart]:
 
 def _get_or_create_cart(data: Dict[str, Any]) -> Cart:
     cart_id = data.get("cartId")
-    
     if cart_id:
-        try:
-            return Cart.objects.get(cart_id=cart_id)
-        except Cart.DoesNotExist:
-            pass
-    else:
-        cart = _find_cart(data.get("clerkUserId"), data.get("guestSessionId"))
+        cart = Cart.objects.filter(cart_id=cart_id).first()
         if cart:
             return cart
 
-    # Create new cart
-    new_id = cart_id or str(uuid.uuid4())
-    cart = Cart.objects.create(
-        cart_id=new_id,
-        clerk_user_id=data.get("clerkUserId"),
-        guest_session_id=data.get("guestSessionId"),
-        email=data.get("email"),
-    )
-    return cart
+    new = {"cart_id": cart_id or str(uuid.uuid4()), "email": data.get("email")}
+    if data.get("clerkUserId"):
+        return Cart.objects.get_or_create(clerk_user_id=data["clerkUserId"], defaults=new)[0]
+    if data.get("guestSessionId"):
+        return Cart.objects.get_or_create(guest_session_id=data["guestSessionId"], defaults=new)[0]
+    return Cart.objects.create(**new)
 
 # --- Views -------------------------------------------------------------------
 
@@ -121,6 +112,8 @@ def cart_add(request):
     with transaction.atomic():
         cart = _get_or_create_cart(data)
         
+        # Lock the cart, so two adds at once cannot overwrite each other's quantity.
+        cart = Cart.objects.select_for_update().get(pk=cart.pk)
         item, created = CartItem.objects.get_or_create(
             cart=cart,
             variant=variant,
