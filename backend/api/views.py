@@ -1,13 +1,11 @@
 import os
-import json
 import requests
 import logging
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse
 from django.contrib.auth import get_user_model
 from django.conf import settings
-from django.core.files.storage import default_storage, FileSystemStorage
-from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 
 from django.db import connections
 from django.db.utils import OperationalError

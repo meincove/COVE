@@ -5,7 +5,6 @@ from decimal import Decimal
 import os
 import stripe
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.db import IntegrityError, transaction
@@ -35,16 +34,7 @@ from catalog.models import SizeStockPrice
 from .serializers import CreateCheckoutSessionSerializer
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
-User = get_user_model()
 log = logging.getLogger(__name__)
-
-
-def _d(cents):
-    """Convert Stripe integer amounts (in cents) to Decimal euros."""
-    try:
-        return (Decimal(cents) or 0) / Decimal(100)
-    except Exception:
-        return Decimal("0.00")
 
 
 def _to_cents(val) -> int:
@@ -360,161 +350,6 @@ def create_checkout_session(request):
         return JsonResponse({"error": "checkout_failed"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 create_checkout_session.throttle_scope = "checkout"
-
-
-
-# @csrf_exempt
-# @api_view(["POST"])
-# @permission_classes([AllowAny])
-# @authentication_classes([])
-# @throttle_classes([ScopedRateThrottle])
-# def create_checkout_session(request):
-   
-
-#     """
-#     POST /api/payments/create-checkout-session/
-
-#     Body:
-#     {
-#       "items": [ { "variantId": "CUHD001", "size": "M", "quantity": 1 }, ... ],
-#       "clerkUserId": "user_abc" | null,
-#       "guestSessionId": "guest_xyz" | null,
-#       "customer_email": "test@example.com" | null
-#     }
-
-#     Returns: { "id": "<cs_...>", "url": "https://checkout.stripe.com/..." }
-#     """
-#     serializer = CreateCheckoutSessionSerializer(data=request.data)
-#     if not serializer.is_valid():
-#         return JsonResponse({"error": serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
-
-#     v = serializer.validated_data
-#     items = v["items"]
-#     clerk_user_id = v.get("clerkUserId") or ""
-#     guest_session_id = v.get("guestSessionId") or ""
-#     customer_email = v.get("customer_email") or None
-
-#     currency = getattr(settings, "STRIPE_CURRENCY", "eur").lower()
-#     success_url = settings.STRIPE_SUCCESS_URL
-#     cancel_url = settings.STRIPE_CANCEL_URL
-#     is_guest = False if clerk_user_id else True
-
-#     # Build Stripe line_items from trusted server-side catalog
-#     line_items = []
-#     snapshot_items = []  # we persist these after we know session.id
-
-#     for it in items:
-#         variant_id = it["variantId"]
-#         size = it["size"].upper()
-#         qty = int(it["quantity"])
-
-#         try:
-#             ssp = (
-#                 SizeStockPrice.objects
-#                 .select_related("variant", "variant__product")
-#                 .get(variant__variant_id=variant_id, size=size)
-#             )
-#         except SizeStockPrice.DoesNotExist:
-#             return JsonResponse(
-#                 {"error": f"Variant/size not found: {variant_id} / {size}"},
-#                 status=status.HTTP_400_BAD_REQUEST,
-#             )
-
-#         # Soft stock check (final decrement happens in webhook transaction)
-#         if qty > ssp.quantity:
-#             return JsonResponse(
-#                 {"error": f"Insufficient stock for {variant_id} {size}. Available: {ssp.quantity}."},
-#                 status=status.HTTP_400_BAD_REQUEST,
-#             )
-
-#         # Prefer Stripe Price ID if available
-#         if ssp.stripe_price_id:
-#             line_items.append({"price": ssp.stripe_price_id, "quantity": qty})
-#             unit_price_dec = ssp.price
-#         else:
-#             unit_price_dec = ssp.price
-#             display_name = f"{ssp.variant.product.name} - {ssp.variant.color_name} ({size})"
-#             line_items.append({
-#                 "quantity": qty,
-#                 "price_data": {
-#                     "currency": currency,
-#                     "unit_amount": _to_cents(unit_price_dec),
-#                     "product_data": {
-#                         "name": display_name,
-#                         "metadata": {
-#                             "variantId": variant_id,
-#                             "size": size,
-#                         },
-#                     },
-#                 },
-#             })
-
-#         # Prepare snapshot row (checkout_session_id filled after session create)
-#         prod = ssp.variant.product
-#         total_price_dec = (Decimal(str(unit_price_dec)) * Decimal(qty)).quantize(Decimal("0.01"))
-#         snapshot_items.append({
-#             "is_guest": is_guest,
-#             "user": None,
-#             "clerk_user_id": clerk_user_id or None,
-#             "guest_session_id": guest_session_id or None,
-#             "payment_intent_id": None,
-#             "checkout_session_id": None,
-
-#             "variant_id": variant_id,
-#             "product_id": prod.product_id,
-#             "name": prod.name,
-#             "type": prod.type,
-#             "tier": prod.tier,
-
-#             "first_name": None,
-#             "last_name": None,
-#             "user_email": customer_email,
-
-#             "size": size,
-#             "color_name": ssp.variant.color_name,
-#             "quantity": qty,
-#             "price_per_unit": unit_price_dec,
-#             "total_price": total_price_dec,
-#         })
-
-#     if not line_items:
-#         return JsonResponse({"error": "No valid line items."}, status=status.HTTP_400_BAD_REQUEST)
-
-#     idem_key = request.headers.get("Idempotency-Key") or str(uuid.uuid4())
-
-#     try:
-#         session = stripe.checkout.Session.create(
-#             mode="payment",
-#             line_items=line_items,
-#             success_url=success_url,
-#             cancel_url=cancel_url,
-#             customer_email=customer_email,
-#             allow_promotion_codes=True,
-#             billing_address_collection="auto",
-#             metadata={
-#                 "clerk_user_id": clerk_user_id,
-#                 "guest_session_id": guest_session_id,
-#                 "origin": "django-backend",
-#             },
-#             client_reference_id=clerk_user_id or guest_session_id or None,
-#             idempotency_key=idem_key,
-#         )
-
-#         # Persist the snapshot rows keyed by this Checkout Session
-#         if snapshot_items:
-#             cs_id = session.id
-#             for d in snapshot_items:
-#                 d["checkout_session_id"] = cs_id
-#             CheckoutCart.objects.bulk_create([CheckoutCart(**d) for d in snapshot_items])
-
-#         return JsonResponse({"id": session.id, "url": session.url}, status=status.HTTP_200_OK)
-
-#     except stripe.error.StripeError as e:
-#         return JsonResponse({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-#     except Exception as e:
-#         return JsonResponse({"error": f"Unexpected error: {e}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-# create_checkout_session.throttle_scope = "checkout"
 
 
 def _send_order_receipt(order_id: int, resend: bool = False) -> None:
