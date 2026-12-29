@@ -41,4 +41,4 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 
 ---
 
-The Ponytail section is from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (`c018488`), MIT License, Copyright (c) 2026 DietrichGebert.
+The Ponytail section is from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (`c018488`), MIT License, full text in `docs/licenses/ponytail.txt`.
