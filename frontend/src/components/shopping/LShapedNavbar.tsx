@@ -368,12 +368,6 @@ export default function LShapedNavbar({
 
                             {/* RIGHT ACTIONS */}
                             <div className="flex items-center gap-3 ml-auto z-10">
-                                <a
-                                    href="/partner-onboarding"
-                                    className="hidden sm:block text-[10px] font-bold uppercase tracking-wider text-black/60 hover:text-black transition-colors mr-2"
-                                >
-                                    Visit Platform
-                                </a>
 
 
                                 

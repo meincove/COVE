@@ -61,7 +61,11 @@ const nextConfig: NextConfig = {
 
   // Stripe's cancel link and older links use /checkout
   async redirects() {
-    return [{ source: "/checkout", destination: "/checkoutpage", permanent: false }];
+    return [
+      { source: "/checkout", destination: "/checkoutpage", permanent: false },
+      // Hidden: the API refuses partner writes until partner accounts have real sign-in. Delete this line to bring the pages back.
+      { source: "/partner-onboarding/:path*", destination: "/shopping", permanent: false },
+    ];
   },
 
   typescript: {
