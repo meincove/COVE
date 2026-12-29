@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.core import auth_context
 from app.main import app
+from app.mcp_agents.verifier import verifier
 from app.providers.llm import LLMClient
 from app.routes import agent
 
@@ -35,7 +36,8 @@ def chat(monkeypatch):
         return N(choices=[N(message=N(content=json.dumps(answer(kw["messages"]))))])
 
     def blocking(**kw):
-        raise AssertionError("a blocking model call would freeze every other shopper")
+        sent.append("BLOCKING MODEL CALL")
+        raise RuntimeError
 
     async def generate(self, messages, *a, **kw):
         return "Some hoodies."
@@ -49,6 +51,7 @@ def chat(monkeypatch):
 
     monkeypatch.setattr(auth_context, "SERVICE_KEY", "k")
     monkeypatch.setattr(litellm, "acompletion", acompletion)
+    monkeypatch.setattr(verifier, "acompletion", acompletion)
     monkeypatch.setattr(litellm, "completion", blocking)
     monkeypatch.setattr(LLMClient, "generate", generate)
     monkeypatch.setattr(httpx.AsyncClient, "send", no_network)
@@ -70,9 +73,10 @@ def chat(monkeypatch):
 
 @pytest.mark.parametrize("verdict", ["PASS", "RETRY"])
 def test_a_search_answers_whatever_the_verifier_says(chat, verdict):
-    say, _ = chat
+    say, sent = chat
     events = say("show me hoodies", "recommendations", verdict)
     assert "error" not in events
+    assert "BLOCKING MODEL CALL" not in sent  # it would freeze every other shopper
     assert events["done"]["items"][0]["variantId"] == "V-1"
 
 
