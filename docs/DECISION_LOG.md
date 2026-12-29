@@ -4,6 +4,11 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 
 ## 29 December 2026: the next assistant (decided, not built yet)
 
+### One fitting photo per product, refreshed on deploy
+- **Found:** 7 of 36 photos were gone from Pexels, others showed a mountain or a concert, and the loader never created brands, so every brand page was empty.
+- **Decision:** each product has one Pexels photo of its own kind of clothing, nearest in colour and gender. `load_catalog --if-empty` now also refreshes brands and photos, because it runs on every deploy, and still leaves stock and prices alone.
+- **Trade-off:** many products share a photo, and colours are only close.
+
 ### What a chat turn does today
 - **Measured** with a scripted model, so it shows the flow and not answer quality: a product search makes seven model calls in a row, and "hi" makes five. The classifier runs twice, and it is always told "no products shown yet", because products shown are saved only on a route the shop does not use.
 

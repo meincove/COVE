@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import URLPattern, get_resolver
 
-from catalog.models import Brand, ProductMasterGroup, SizeStockPrice
+from catalog.models import Brand, ProductImage, ProductMasterGroup, SizeStockPrice
 
 # Every view a visitor may write to without signing in. Adding one is a decision, not an accident.
 PUBLIC_WRITES = {
@@ -56,6 +56,10 @@ class PublicSurfaceTests(TestCase):
         self.assertEqual(listed, ["active"])
         self.assertEqual(self.client.get("/api/products/draft/").status_code, 404)
 
+    def test_all_brands_fit_on_one_page_when_asked(self):
+        Brand.objects.bulk_create(Brand(brand_id=f"b{i}", brand_name=f"b{i}", slug=f"b{i}") for i in range(15))
+        self.assertEqual(len(self.client.get("/api/brands/?page_size=500").json()["results"]), 15)
+
     def test_debug_and_identity_routes_are_gone(self):
         for path in ("/api/debug/brands/", "/api/debug/products/", "/tools/identity.resolve", "/admin/"):
             self.assertEqual(self.client.get(path).status_code, 404, path)
@@ -63,12 +67,17 @@ class PublicSurfaceTests(TestCase):
 
 class LoadCatalogTests(TestCase):
     def test_if_empty_loads_once_and_then_keeps_live_stock(self):
-        products = [{"groupId": "G_1", "variantId": "V-1", "price": 10, "sizes": {"M": 5}}]
+        products = [{"groupId": "G_1", "variantId": "V-1", "price": 10, "sizes": {"M": 5}, "brandId": "BoldHues",
+                     "images": ["https://example.com/a.jpg"]}]
         with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
             json.dump(products, f)
             f.flush()
             load = lambda: call_command("load_catalog", file=f.name, if_empty=True, stdout=StringIO())
             load()
             SizeStockPrice.objects.update(quantity=2)
+            Brand.objects.all().delete()
+            ProductImage.objects.update(image_name="https://example.com/gone.jpg")
             load()
         self.assertEqual(SizeStockPrice.objects.get().quantity, 2)
+        self.assertEqual(ProductImage.objects.get().image_name, "https://example.com/a.jpg")
+        self.assertEqual(Brand.objects.get().slug, "boldhues")

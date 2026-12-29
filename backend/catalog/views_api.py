@@ -139,6 +139,7 @@ class VariantDetailView(RetrieveAPIView):
 class BrandListView(ListAPIView):
     """GET /api/brands/"""
     serializer_class = BrandSerializer
+    pagination_class = StandardResultsSetPagination
     queryset = Brand.objects.filter(is_active=True).order_by('brand_name')
 
 
