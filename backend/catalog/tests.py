@@ -56,6 +56,10 @@ class PublicSurfaceTests(TestCase):
         self.assertEqual(listed, ["active"])
         self.assertEqual(self.client.get("/api/products/draft/").status_code, 404)
 
+    def test_all_brands_fit_on_one_page_when_asked(self):
+        Brand.objects.bulk_create(Brand(brand_id=f"b{i}", brand_name=f"b{i}", slug=f"b{i}") for i in range(15))
+        self.assertEqual(len(self.client.get("/api/brands/?page_size=500").json()["results"]), 15)
+
     def test_debug_and_identity_routes_are_gone(self):
         for path in ("/api/debug/brands/", "/api/debug/products/", "/tools/identity.resolve", "/admin/"):
             self.assertEqual(self.client.get(path).status_code, 404, path)
