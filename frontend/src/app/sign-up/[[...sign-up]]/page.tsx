@@ -104,19 +104,7 @@ export default function CustomSignUpPage() {
             if (completeSignUp.status === 'complete') {
                 await setActive({ session: completeSignUp.createdSessionId })
 
-                // Sync to backend
                 const selectedPath = localStorage.getItem('cove_selected_path') || 'shop'
-                try {
-                    await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000'}/api/sync-user/`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${await completeSignUp.createdSessionId}`
-                        },
-                    })
-                } catch (syncErr) {
-                    console.error('Backend sync failed:', syncErr)
-                }
 
                 // Redirect based on selected path
                 // 1. Check for specific return URL
