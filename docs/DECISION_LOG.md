@@ -9,6 +9,16 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 - **Decision:** Django verifies the Clerk token's signature and takes the user from it. The assistant forwards the shopper's token and does not decide who they are. The check is in one function, `_orders_visible_to`.
 - **Guests:** the payment reference opens that one order. It is long and random, so it works like a receipt number that cannot be guessed.
 
+- **Checkout too:** starting a checkout for an account needs that account's token. Before, a claimed user ID could open someone's saved cart or put orders in their history.
+
+### Never let the browser set a price
+- **Found in review:** shipping used the country and weight the browser sent, so a shopper could pay the German rate for a parcel to Brazil. The checkout button always sent a weight of 0.
+- **Decision:** Stripe only offers countries in the zone that was priced, and weight is counted at 400 g per item until the catalogue stores real weights.
+
+### Let the database enforce "reserve once"
+- **Found in review:** two simultaneous requests with one idempotency key reserved the stock twice, and the paid order listed every item twice. The cache that should prevent this is separate in each server process.
+- **Decision:** a unique constraint on session, variant and size. It holds however many processes run.
+
 ### Remove the old payment endpoints instead of securing them
 - **Found:** `save-order` let anyone add items to a checkout before it was paid. `create-payment-intent` charged whatever amount the browser sent. `send-invoice-email` sent any attachment to anyone from the shop's address.
 - **Decision:** delete them. Hosted Stripe Checkout had already replaced the only page that used them, and nothing links to that page. Code that does not exist cannot be attacked.
@@ -22,7 +32,7 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 ### Restore the lost webhook logic
 - **Found:** commit `e0bf7ca` (17 January 2026) replaced most of the Stripe webhook with comments such as `# ... (rest of logic) ...`. Paid orders got no items, address, tax or receipt, and refunds were ignored.
 - **Decision:** recover the behaviour from git history but rewrite it as `payments/fulfilment.py`. A plain revert would have been wrong: stock is now reserved at checkout, and the old webhook would have subtracted it again.
-- **Lesson:** nothing failed when 400 lines disappeared, because `payments/tests.py` was empty. It now has 21 tests; 17 of the first 19 fail on the old code.
+- **Lesson:** nothing failed when 400 lines disappeared, because `payments/tests.py` was empty. It now has 26 tests; 17 of the first 19 fail on the old code.
 
 ### Reserve stock at checkout, and always give it back
 - **Alternatives:** subtract stock only after payment. Simpler, but two shoppers can pay for the last item.

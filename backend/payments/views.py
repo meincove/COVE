@@ -15,6 +15,7 @@ from payments.shipping import shipping_amount_for, shipping_zone_for
 from payments.decorators import require_https
 from payments.fulfilment import fail_checkout, fulfil_checkout, refund_order, return_stock
 from payments.utils import sanitize_email, validate_shipping_input
+from utils.clerk import ClerkAuthentication
 
 from django.template.loader import render_to_string
 from django.core.mail import EmailMultiAlternatives
@@ -120,7 +121,7 @@ def _reserve_items(items, buyer, currency, tax_rates):
 @require_https
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@authentication_classes([])
+@authentication_classes([ClerkAuthentication])
 @throttle_classes([ScopedRateThrottle])
 def create_checkout_session(request):
     """
@@ -150,7 +151,10 @@ def create_checkout_session(request):
 
     v = serializer.validated_data
     items = v["items"]
-    clerk_user_id = v.get("clerkUserId") or ""
+    # The account comes from the token: a claimed ID could open someone's cart or fill their order history.
+    clerk_user_id = request.user.id if request.user.is_authenticated else ""
+    if v.get("clerkUserId") and v["clerkUserId"] != clerk_user_id:
+        return JsonResponse({"error": "sign_in_required"}, status=status.HTTP_401_UNAUTHORIZED)
     guest_session_id = v.get("guestSessionId") or ""
     customer_email_raw = v.get("customer_email") or None
 

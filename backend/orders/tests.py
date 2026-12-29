@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 
+from catalog.models import Cart
 from orders.models import Order
 from utils import clerk
 
@@ -104,6 +105,20 @@ class OrderAccessTests(TestCase):
         ]
         self.assertEqual({r.status_code for r in refused}, {404})
         self.assertEqual(len({r.content for r in refused}), 1)  # does not reveal which orders exist
+
+    def test_checkout_for_an_account_needs_that_accounts_token(self):
+        def checkout(auth=None, **who):
+            headers = {"Idempotency-Key": "k", **({"Authorization": f"Bearer {auth}"} if auth else {})}
+            return self.client.post("/api/payments/create-checkout-session/", {"items": [], **who},
+                                    content_type="application/json", headers=headers, secure=True)
+
+        cart = Cart.objects.create(cart_id="ada", clerk_user_id="user_ada")
+        self.assertEqual(checkout(clerkUserId="user_ada").status_code, 401)
+        self.assertEqual(checkout(token("user_bob"), clerkUserId="user_ada").status_code, 401)
+        self.assertEqual(checkout(token(key=OTHER_KEY), clerkUserId="user_ada").status_code, 401)
+        # these two get past the identity check and stop at the empty cart
+        for allowed in (checkout(token(), clerkUserId=cart.clerk_user_id), checkout(guestSessionId="g1")):
+            self.assertIn("Cart is empty", allowed.json()["error"])
 
     def test_a_forged_token_cannot_sync_another_user(self):
         response = self.client.post("/api/sync-user/", headers={"Authorization": f"Bearer {token(key=OTHER_KEY)}"})

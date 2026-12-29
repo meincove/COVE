@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useUser } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { createCheckoutSession } from "@/lib/api/payments";
 import { useCartStore } from "@/store/cartStore";
 import { getOrCreateGuestId } from "@/utils/guest";
@@ -10,6 +10,7 @@ import { RegionCountryPicker, RegionCountryValue } from "@/components/checkout/R
 export function CheckoutButton({ className }: { className?: string }) {
   const items = useCartStore((s) => s.items);
   const { isSignedIn, user } = useUser();
+  const { getToken } = useAuth();
   const [loading, setLoading] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
 
@@ -43,8 +44,7 @@ export function CheckoutButton({ className }: { className?: string }) {
         last_name: isSignedIn ? user?.lastName ?? null : null,
       } as const;
 
-      console.log("Sending checkout payload:", payload);
-      const { url } = await createCheckoutSession(payload);
+      const { url } = await createCheckoutSession(payload, { token: await getToken() });
       window.location.assign(url);
     } catch (e: any) {
       setErr(e?.message ?? "Could not start checkout. Please try again.");

@@ -36,13 +36,14 @@ if (!API_BASE) {
 
 export async function createCheckoutSession(
   payload: CreateCheckoutSessionPayload,
-  opts?: { signal?: AbortSignal }
+  opts?: { signal?: AbortSignal; token?: string | null }
 ): Promise<CreateCheckoutSessionResponse> {
   const res = await fetch(`${API_BASE}/api/payments/create-checkout-session/`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Idempotency-Key": crypto.randomUUID(),
+      ...(opts?.token ? { Authorization: `Bearer ${opts.token}` } : {}),
     },
     body: JSON.stringify(payload), // ✅ forward everything (country, shippingSpeed, weight, etc.)
     signal: opts?.signal,

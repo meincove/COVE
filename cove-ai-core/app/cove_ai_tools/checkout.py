@@ -8,6 +8,8 @@ import logging
 import time
 from typing import Dict, Any
 
+from app.core.auth_context import shopper_auth_headers
+
 from .config import ToolsConfig
 from .types import CheckoutStartInput, CheckoutStartOutput, CheckoutStartData
 from .http_client import get_http_client, ToolsHTTPError
@@ -70,7 +72,7 @@ async def checkout_start(payload: CheckoutStartInput) -> CheckoutStartOutput:
         response = await client.post(
             ToolsConfig.PAYMENTS_CHECKOUT_URL,
             json_data=request_data,
-            headers={"Idempotency-Key": idempotency_key}
+            headers={"Idempotency-Key": idempotency_key, **shopper_auth_headers()}
         )
         
         # Normalize response
