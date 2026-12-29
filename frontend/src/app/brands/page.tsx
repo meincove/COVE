@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
+import WakingNote from "@/components/ui/WakingNote"
 
 type Brand = {
     brand_id: string
@@ -27,7 +28,7 @@ export default function BrandsPage() {
         async function fetchBrands() {
             try {
                 const apiBase = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8001';
-                const res = await fetch(`${apiBase}/api/brands/`)
+                const res = await fetch(`${apiBase}/api/brands/?page_size=1000`, { signal: AbortSignal.timeout(90_000) })
                 if (res.ok) {
                     const data = await res.json()
                     setBrands(data.results || [])
@@ -43,8 +44,9 @@ export default function BrandsPage() {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-black flex items-center justify-center">
+            <div className="min-h-screen bg-black flex flex-col items-center justify-center">
                 <p className="text-white text-xl">Loading brands...</p>
+                <WakingNote />
             </div>
         )
     }
@@ -73,7 +75,7 @@ export default function BrandsPage() {
                             <div
                                 className="relative overflow-hidden rounded-2xl p-8 h-64 flex flex-col justify-between transition-transform duration-300 group-hover:scale-105"
                                 style={{
-                                    background: `linear-gradient(135deg, ${brand.theme_colors?.primary || '#333'}20, ${brand.theme_colors?.accent || '#666'}30)`
+                                    background: `linear-gradient(135deg, ${brand.theme_colors?.primary || '#888888'}40, ${brand.theme_colors?.accent || '#666666'}30)`
                                 }}
                             >
                                 {/* Brand Name */}
@@ -85,7 +87,7 @@ export default function BrandsPage() {
                                 </div>
 
                                 {/* Color Indicators */}
-                                <div className="flex gap-3">
+                                {brand.theme_colors && <div className="flex gap-3">
                                     <div
                                         className="w-8 h-8 rounded-full border-2 border-white/30"
                                         style={{ backgroundColor: brand.theme_colors?.primary || '#333' }}
@@ -98,7 +100,7 @@ export default function BrandsPage() {
                                         className="w-8 h-8 rounded-full border-2 border-white/30"
                                         style={{ backgroundColor: brand.theme_colors?.accent || '#999' }}
                                     />
-                                </div>
+                                </div>}
 
                                 {/* Hover Arrow */}
                                 <div className="absolute top-8 right-8 opacity-0 group-hover:opacity-100 transition-opacity">

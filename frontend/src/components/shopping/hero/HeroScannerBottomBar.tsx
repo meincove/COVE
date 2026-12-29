@@ -63,7 +63,7 @@ export default function HeroScannerBottomBar({
 
                     <div className="flex items-center gap-2">
                         <button
-                            className="pointer-events-auto rounded-full bg-black/6 hover:bg-black/10 transition px-4 py-2 text-xs font-medium text-black/75"
+                            className="hidden sm:block pointer-events-auto rounded-full bg-black/6 hover:bg-black/10 transition px-4 py-2 text-xs font-medium text-black/75"
                             onClick={() => {
                                 if (!scanned) return
                                 onAskCove?.(scanned)

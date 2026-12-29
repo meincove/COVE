@@ -15,12 +15,14 @@ interface BubblesStatusPillProps {
     isThinking: boolean;
     thinkingSteps?: ThinkingStep[];
     className?: string;
+    compact?: boolean; // icon only on phones, so it covers less of the page
 }
 
 export default function BubblesStatusPill({
     isThinking,
     thinkingSteps = [],
     className = "",
+    compact = false,
 }: BubblesStatusPillProps) {
     const [showSteps, setShowSteps] = useState(false);
 
@@ -36,17 +38,19 @@ export default function BubblesStatusPill({
     // Limit to last 2 steps for cleaner UI
     const visibleSteps = thinkingSteps.slice(-2);
 
+    const iconOnly = compact && !isThinking;
+
     return (
         <div className={`flex justify-center ${className}`}>
             <motion.div
                 layout="position"
-                className="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden relative z-50 w-[150px]"
+                className={`bg-white shadow-xl border border-gray-200 overflow-hidden relative z-50 ${iconOnly ? "rounded-full sm:rounded-2xl sm:w-[150px]" : "rounded-2xl w-[150px]"}`}
                 initial={{ opacity: 0, y: -20, scale: 0.9 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
             >
                 {/* Main Pill Content */}
-                <motion.div layout className="px-3 py-1.5 flex items-center gap-2">
+                <motion.div layout className={`${iconOnly ? "p-2 sm:px-3 sm:py-1.5" : "px-3 py-1.5"} flex items-center gap-2`}>
                     {/* Logo - Black circular icon with B letter + green dot */}
                     <div className="relative">
                         <div className="h-7 w-7 rounded-full bg-black flex items-center justify-center flex-shrink-0">
@@ -66,7 +70,7 @@ export default function BubblesStatusPill({
                     </div>
 
                     {/* Name & Status */}
-                    <div className="flex flex-col flex-1">
+                    <div className={`${iconOnly ? "hidden sm:flex" : "flex"} flex-col flex-1 text-left`}>
                         <span className="font-bold text-gray-900 text-sm tracking-tight">Bubbles</span>
                         <AnimatePresence mode="wait">
                             {isThinking ? (

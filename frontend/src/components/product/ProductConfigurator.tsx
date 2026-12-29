@@ -111,7 +111,7 @@ export default function ProductConfigurator({
       colorName: selectedColor.colorName,
       quantity,
       price,
-      imageUrl: selectedColor.images[1] || selectedColor.images[0],
+      imageUrl: selectedColor.images[0],
       material,
     })
 
