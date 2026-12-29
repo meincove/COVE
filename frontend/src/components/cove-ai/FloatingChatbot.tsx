@@ -583,8 +583,8 @@ export default function FloatingChatbot() {
 
                             {/* Footer Branding */}
                             <div className="border-t border-gray-200 py-2 px-4 text-center bg-white">
-                                <span className="text-xs text-gray-400">
-                                    Powered by <span className="text-gray-600 font-medium">🫧 CoveAI</span>
+                                <span className="text-xs text-gray-500">
+                                    You&apos;re chatting with an AI. Powered by <span className="text-gray-600 font-medium">🫧 CoveAI</span>
                                 </span>
                             </div>
                         </motion.div>

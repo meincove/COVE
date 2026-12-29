@@ -336,7 +336,7 @@ export default function AgenticOutfitBuilder({
                                 {/* Floating Badge */}
                                 <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-[10px] text-white font-bold uppercase tracking-wider z-20 flex items-center gap-1.5 shadow-lg">
                                     <Sparkles className="w-3 h-3 text-emerald-400 fill-emerald-400/20" />
-                                    AI Preview
+                                    AI-generated
                                 </div>
                                 <div className="absolute top-3 right-3 z-20">
                                     <div className="h-6 w-6 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/10">
@@ -360,7 +360,7 @@ export default function AgenticOutfitBuilder({
                                     {/* 2. Main Image (Crisp + Centered) */}
                                     <img
                                         src={vtoResults[activeOutfit]}
-                                        alt="Virtual Preview"
+                                        alt="AI-generated virtual try-on"
                                         className="relative w-full h-full object-contain z-10 drop-shadow-2xl transition-transform duration-700 group-hover:scale-[1.02]"
                                     />
 

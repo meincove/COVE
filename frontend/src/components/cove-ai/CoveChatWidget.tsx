@@ -1370,11 +1370,11 @@ const CoveChatWidget = forwardRef<{
                       <div className="mb-4 rounded-xl overflow-hidden border-2 border-emerald-100 shadow-xl bg-emerald-50 group relative">
                         <div className="absolute top-2 left-2 px-2 py-1 rounded bg-black/60 backdrop-blur-md text-[10px] text-white font-bold uppercase tracking-wider z-10 flex items-center gap-1">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          Virtual Try-On
+                          AI-generated
                         </div>
                         <img
                           src={recMeta.vto_image_url}
-                          alt="Virtual Preview"
+                          alt="AI-generated virtual try-on"
                           className="w-full h-auto object-cover hover:scale-105 transition-transform duration-700"
                         />
                       </div>
