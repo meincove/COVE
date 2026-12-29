@@ -154,8 +154,26 @@ class CheckoutTests(PaymentsTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.stock(self.tee), 10)
 
+    def test_manual_and_automatic_tax_are_never_combined(self):
+        for rate, automatic in (("", True), ("txr_1", False)):
+            with mock.patch.dict("os.environ", {"STRIPE_TAX_RATE_ID": rate}):
+                _, create = self.checkout(ONE_OF_EACH[:1])
+            sent = create.call_args.kwargs
+            self.assertEqual(sent["automatic_tax"], {"enabled": automatic})
+            self.assertEqual("tax_rates" in sent["line_items"][0], not automatic)
+
 
 class WebhookTests(PaymentsTestCase):
+    @override_settings(AUTO_RESTOCK_ON_REFUND=True)
+    def test_refund_that_arrives_before_the_order_still_counts(self):
+        self.checkout(ONE_OF_EACH)
+        self.webhook("charge.refunded", {
+            "id": "ch_1", "object": "charge", "payment_intent": "pi_1", "amount": 18500, "amount_refunded": 18500})
+        self.webhook("checkout.session.completed", self.session_object())
+        self.assertEqual(Order.objects.get().status, Order.STATUS_REFUNDED)
+        self.assertEqual(self.stock(self.tee), 10)
+        self.assertEqual(mail.outbox, [])
+
     def test_paid_checkout_creates_a_complete_order(self):
         self.checkout(ONE_OF_EACH)
         response = self.webhook("checkout.session.completed", self.session_object())

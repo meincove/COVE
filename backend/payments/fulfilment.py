@@ -17,6 +17,7 @@ from django.db.models import F, Q
 
 from catalog.models import SizeStockPrice
 from orders.models import CheckoutCart, Order, OrderItem, OrderSummary
+from payments.models import StripeEvent
 from payments.utils import sanitize_email
 
 log = logging.getLogger(__name__)
@@ -197,6 +198,14 @@ def fulfil_checkout(session) -> tuple[Order, bool]:
     if newly_paid:
         order.status = Order.STATUS_PAID
     order.save()
+
+    # Stripe does not guarantee event order: a refund may have arrived before this order existed.
+    early_refund = StripeEvent.objects.filter(
+        type="charge.refunded", payload__data__object__payment_intent=payment_intent
+    ).order_by("-payload__data__object__amount_refunded").first()
+    if early_refund and refund_order(early_refund.payload["data"]["object"]):
+        order.refresh_from_db()
+        newly_paid = False
     return order, newly_paid
 
 
@@ -210,17 +219,18 @@ def fail_checkout(session) -> None:
         ).update(status=Order.STATUS_FAILED, inventory_decremented=False)
 
 
-def refund_order(charge) -> None:
-    """Mark a fully refunded order, and restock it if the shop is set up to."""
+def refund_order(charge) -> bool:
+    """Mark a fully refunded order and restock it if the shop is set up to. True if it did."""
     if int(charge.get("amount_refunded") or 0) < int(charge.get("amount") or 0):
-        return  # a partial refund leaves the order paid
+        return False  # a partial refund leaves the order paid
     order = Order.objects.select_for_update().filter(
         payment_intent_id=charge.get("payment_intent")
     ).first()
-    if not order:
-        return
+    if not order or order.status == Order.STATUS_REFUNDED:
+        return False
     order.status = Order.STATUS_REFUNDED
     if settings.AUTO_RESTOCK_ON_REFUND and order.inventory_decremented:
         return_stock(list(order.items.values_list("variant_id", "size", "quantity")))
         order.inventory_decremented = False
     order.save(update_fields=["status", "inventory_decremented"])
+    return True

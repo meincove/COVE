@@ -354,8 +354,8 @@ def create_checkout_session(request):
                     ]
                 },
             shipping_options=shipping_options,
-            # If you later enable Stripe Tax automatic calculation, you can switch to:
-            automatic_tax={"enabled": True},
+            # Stripe rejects a session that has both manual tax rates and automatic tax.
+            automatic_tax={"enabled": not tax_rates},
             customer_creation="if_required",
 
             metadata={
