@@ -122,7 +122,7 @@ export const useOutfitStore = create<OutfitStore>()(
         }),
         {
             name: 'cove-outfit-store', // key in storage
-            storage: createJSONStorage(() => sessionStorage), // session persistence
+            storage: createJSONStorage(() => window.sessionStorage), // session persistence
         }
     )
 );

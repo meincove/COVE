@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 type CartSessionState = {
   cartId: string | null;
@@ -43,6 +43,7 @@ export const useCartSessionStore = create<CartSessionState>()(
     }),
     {
       name: "cove_guest_session", // unique name
+      storage: createJSONStorage(() => window.localStorage), // newer Node versions have a broken localStorage of their own
     }
   )
 );
