@@ -9,6 +9,7 @@ import logging
 import httpx
 
 from app.config import COVE_CORE_BASE_URL
+from app.core.auth_context import service_headers
 
 log = logging.getLogger("cove.tools.recs")
 
@@ -68,7 +69,7 @@ async def recommend_products(
 
     try:
         async with httpx.AsyncClient(timeout=10) as cx:
-            resp = await cx.post(url, json=params)
+            resp = await cx.post(url, json=params, headers=service_headers())
     except Exception as e:
         log.warning("recommend_products HTTP error: %s", e)
         return {"items": []}

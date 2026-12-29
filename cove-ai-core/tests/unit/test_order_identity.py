@@ -6,7 +6,8 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
-from app.core.auth_context import ShopperTokenMiddleware
+from app.core import auth_context
+from app.core.auth_context import FrontDoorMiddleware
 from app.cove_ai_tools import emails, orders
 
 
@@ -29,9 +30,10 @@ def django(monkeypatch):
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr(auth_context, "SERVICE_KEY", "k")
     app = FastAPI()
-    app.add_middleware(ShopperTokenMiddleware)
+    app.add_middleware(FrontDoorMiddleware)
     claim = {"clerkUserId": "user_victim", "email": "victim@example.com", "limit": 5}
 
     @app.get("/orders")
@@ -50,7 +52,7 @@ def client():
     async def email():
         return await emails.email_send_order_confirmation({"orderId": 7})
 
-    return TestClient(app)
+    return TestClient(app, headers={"X-Service-Key": "k"})
 
 
 @pytest.mark.parametrize("path", ["/orders", "/stream"])

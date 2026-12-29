@@ -8,6 +8,7 @@ import logging
 
 import httpx
 from app.config import COVE_CORE_BASE_URL
+from app.core.auth_context import service_headers
 
 log = logging.getLogger("cove.tools.size_fit")
 
@@ -36,7 +37,7 @@ async def get_size_fit_advice(payload: Dict[str, Any]) -> Dict[str, Any]:
     url = f"{FIT_BASE_URL.rstrip('/')}/ai/fit/recommend"
 
     async with httpx.AsyncClient(timeout=8) as cx:
-        r = await cx.post(url, json=payload)
+        r = await cx.post(url, json=payload, headers=service_headers())
 
     r.raise_for_status()
     data = r.json()

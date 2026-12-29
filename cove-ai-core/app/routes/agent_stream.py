@@ -191,7 +191,7 @@ async def stream_agent_with_events(body: AgentIn) -> AsyncGenerator[str, None]:
         
     except Exception as e:
         log.exception("agent_stream error")
-        yield f"event: error\ndata: {json.dumps({'error': str(e), 'message': 'Something went wrong'})}\n\n"
+        yield f"event: error\ndata: {json.dumps({'message': 'Something went wrong'})}\n\n"
         
     finally:
         clear_event_emitter()

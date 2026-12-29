@@ -1,13 +1,12 @@
 # backend/config/urls.py
 from django.contrib import admin
 from django.urls import path, include
-from django.http import JsonResponse, HttpResponseNotFound
+from django.http import JsonResponse
 from django.conf import settings
 from django.conf.urls.static import static
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from api import views as api_views
 import os
-from tools.catalog_views import catalog_details, catalog_search
 
 # Brand Onboarding Views
 from catalog.views_brand_onboarding import (
@@ -61,17 +60,8 @@ urlpatterns = [
 
     # tools gateway
     path("tools/", include("tools.urls")),
-    path("tools/", include("tools.cart.urls")),
     
     path("ai_profiles/", include("ai_profiles.urls"))
-]
-from django.urls import re_path
-from tools.cart import views as cart_views
-urlpatterns += [
-    re_path(r"^tools/cart\.add$",    cart_views.cart_add,    name="cart_add"),
-    re_path(r"^tools/cart\.update$", cart_views.cart_update, name="cart_update"),
-    re_path(r"^tools/cart\.remove$", cart_views.cart_remove, name="cart_remove"),
-    re_path(r"^tools/cart\.view$",   cart_views.cart_view,   name="cart_view"),
 ]
 urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

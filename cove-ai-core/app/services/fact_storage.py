@@ -10,6 +10,8 @@ import httpx
 import asyncio
 from typing import Dict, Any, Optional
 
+from app.core.auth_context import service_headers
+
 log = logging.getLogger("cove.fact_storage")
 
 import os
@@ -50,7 +52,7 @@ async def store_facts(
     for attempt in range(max_retries):
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.post(url, json=payload)
+                response = await client.post(url, json=payload, headers=service_headers())
                 
                 if response.status_code == 200:
                     data = response.json()
@@ -104,7 +106,7 @@ async def get_facts(
     
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(url, params=params)
+            response = await client.get(url, params=params, headers=service_headers())
             
             if response.status_code == 200:
                 data = response.json()

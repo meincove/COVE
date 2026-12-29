@@ -1,14 +1,15 @@
 // frontend/src/app/api/cart/[userId]/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { shopperAuth } from "@/lib/server";
 
 const DJANGO_BASE_URL = process.env.AI_CORE_DJANGO_URL || "http://127.0.0.1:8001";
 
 export async function GET(
     request: NextRequest,
-    { params }: { params: { userId: string } }
+    { params }: { params: Promise<{ userId: string }> }
 ) {
     try {
-        const userId = params.userId;
+        const { userId } = await params;
 
         if (!userId) {
             return NextResponse.json(
@@ -19,7 +20,7 @@ export async function GET(
 
         // Fetch cart from Django backend
         const queryParams = new URLSearchParams({ clerkUserId: userId });
-        const res = await fetch(`${DJANGO_BASE_URL}/tools/cart.get?${queryParams}`);
+        const res = await fetch(`${DJANGO_BASE_URL}/tools/cart.get?${queryParams}`, { headers: await shopperAuth() });
 
         if (!res.ok) {
             throw new Error(`Backend returned ${res.status}`);

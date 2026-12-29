@@ -5,24 +5,22 @@
  */
 
 import { NextRequest } from 'next/server';
+import { aiCore } from '@/lib/server';
 
-const AI_CORE_URL = process.env.AI_CORE_URL || 'http://127.0.0.1:8000';
+/** The chat reads errors as stream events, not HTTP statuses. */
+function errorEvent(message: string) {
+    return new Response(`event: error\ndata: ${JSON.stringify({ message })}\n\n`, {
+        headers: { 'Content-Type': 'text/event-stream' },
+    });
+}
 
 export async function POST(request: NextRequest) {
     try {
-        const body = await request.json();
-        const authorization = request.headers.get('authorization');
+        const response = await aiCore(request, '/ai/agent/query-stream', await request.json());
 
-        // Call AI core streaming endpoint
-        const response = await fetch(`${AI_CORE_URL}/ai/agent/query-stream`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...(authorization ? { Authorization: authorization } : {}),
-            },
-            body: JSON.stringify(body),
-        });
-
+        if (response.status === 429) {
+            return errorEvent((await response.json()).detail);
+        }
         if (!response.ok) {
             throw new Error(`AI core returned ${response.status}`);
         }
@@ -40,20 +38,6 @@ export async function POST(request: NextRequest) {
     } catch (error: any) {
         console.error('Streaming proxy error:', error);
 
-        // Return error as SSE event
-        const errorStream = new ReadableStream({
-            start(controller) {
-                controller.enqueue(
-                    new TextEncoder().encode(`event: error\ndata: ${JSON.stringify({ error: error.message })}\n\n`)
-                );
-                controller.close();
-            }
-        });
-
-        return new Response(errorStream, {
-            headers: {
-                'Content-Type': 'text/event-stream',
-            },
-        });
+        return errorEvent('Something went wrong');
     }
 }

@@ -1,5 +1,6 @@
 // frontend/src/app/api/cart/clear/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { shopperAuth } from "@/lib/server";
 
 const DJANGO_BASE_URL = process.env.AI_CORE_DJANGO_URL || "http://127.0.0.1:8001";
 
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
 
         const res = await fetch(`${DJANGO_BASE_URL}/tools/cart.clear`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...(await shopperAuth()) },
             body: JSON.stringify({ clerkUserId, guestSessionId }),
         });
 

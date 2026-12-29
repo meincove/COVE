@@ -15,8 +15,8 @@ except RuntimeError as e:
     logging.warning("Continuing anyway (development mode)")
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.auth_context import FrontDoorMiddleware
 from app.routes.rag import router as rag_router
 from app.routes import tools as tools_routes
 from app.routes.fit import router as fit_router
@@ -32,26 +32,8 @@ from app.routes import vto     # ✨ New VTO router
 
 app = FastAPI(title="Cove AI Core")
 
-# CORS Configuration
-import os
-from app.core.auth_context import ShopperTokenMiddleware
-
-origins = [
-    o.strip() for o in os.getenv(
-        "CORS_ALLOWED_ORIGINS",
-        "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001",
-    ).split(",") if o.strip()
-]
-
-app.add_middleware(ShopperTokenMiddleware)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# No CORS: browsers reach the AI core through the frontend's server.
+app.add_middleware(FrontDoorMiddleware)
 
 app.include_router(tools_routes.router)
 app.include_router(rag_router)
@@ -69,6 +51,7 @@ app.include_router(metrics.router, prefix="/api", tags=["metrics"])
 app.include_router(events.router)  # Phase 3: Proactive Agent
 
 from fastapi.staticfiles import StaticFiles
+import os
 
 # Create static dir if not exists
 static_path = os.path.join(os.path.dirname(__file__), "..", "static")

@@ -29,6 +29,8 @@ CLERK_WEBHOOK_SECRET = os.getenv("CLERK_WEBHOOK_SECRET")
 # Host of the Clerk app that issues sign-in tokens, e.g. "your-app-1.clerk.accounts.dev".
 # Without it every token is rejected.
 CLERK_FRONTEND_API = os.getenv("CLERK_FRONTEND_API", "")
+# Shared secret that lets the AI core act for a shopper. The same value in all three services.
+SERVICE_KEY = os.getenv("SERVICE_KEY", "")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 
 
