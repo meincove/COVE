@@ -149,7 +149,7 @@ export default function AgenticOutfitBuilder({
                 reader.readAsDataURL(uploadedImage.file);
             });
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_AI_CORE_BASE_URL || 'http://localhost:8000'}/ai/vto/generate`, {
+            const res = await fetch('/api/agent-dev/vto', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

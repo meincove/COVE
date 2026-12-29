@@ -11,6 +11,15 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 
 - **Checkout too:** starting a checkout for an account needs that account's token. Before, a claimed user ID could open someone's saved cart or put orders in their history.
 
+### Make the AI core private
+- **Found:** anyone could call the AI core directly, name any user, read chat history and profiles, and spend money on models.
+- **Decision:** one chain of trust. The frontend's server checks the Clerk session and sets the user ID itself. The AI core accepts only that server, by shared key. Django requires proof for any account a request names: that shopper's token, or the shared key.
+- **Alternative:** verify Clerk tokens in the AI core too. That repeats the check in a second language stack and still leaves its debug and try-on routes open.
+- **Trade-off:** every message passes through the frontend's server, which limits photo uploads for try-on to a few megabytes on Vercel.
+
+### Limit what a visitor can spend
+- **Decision:** 20 messages a minute per visitor and 500 a day for the whole demo, counted in Redis when there is one. The monthly limit on the OpenRouter key is the hard stop, because no bug in this code can get past it.
+
 ### Never let the browser set a price
 - **Found in review:** shipping used the country and weight the browser sent, so a shopper could pay the German rate for a parcel to Brazil. The checkout button always sent a weight of 0.
 - **Decision:** Stripe only offers countries in the zone that was priced, and weight is counted at 400 g per item until the catalogue stores real weights.

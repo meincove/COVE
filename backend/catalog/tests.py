@@ -7,11 +7,9 @@ from catalog.models import Brand, ProductMasterGroup
 # Every view a visitor may write to without signing in. Adding one is a decision, not an accident.
 PUBLIC_WRITES = {
     "analytics.views.track_batch", "analytics.views.track_interaction",
-    "orders.views.SaveOrderView",  # removed by the order access change
     "orders.views.SendOrderReceiptView", "payments.views.create_checkout_session",
-    "tools.cart.views.cart_add", "tools.cart.views.cart_remove", "tools.cart.views.cart_update",
     "tools.cart_views.cart_add", "tools.cart_views.cart_clear", "tools.cart_views.cart_update",
-    "tools.catalog_views.catalog_search", "tools.consent_views.consent_set", "tools.views.ping",
+    "tools.catalog_views.catalog_search", "tools.views.ping",
 }
 
 

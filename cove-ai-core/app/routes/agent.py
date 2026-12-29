@@ -27,6 +27,7 @@ from app.agent.filters import (
 )
 from app.providers.llm import LLMClient  # history-aware chat LLM
 from app.config import DJANGO_BASE_URL, COVE_CORE_BASE_URL
+from app.core.auth_context import service_headers
 from app.cove_ai_tools import recommendations as tools_recs
 from app.cove_ai_tools import size_fit as tools_size_fit
 from app.cove_ai_tools import cart as tools_cart
@@ -109,7 +110,7 @@ async def _load_ai_profile(clerk_user_id: str) -> Optional[Dict[str, Any]]:
 
     try:
         async with httpx.AsyncClient(timeout=5) as cx:
-            r = await cx.get(url, params={"clerkUserId": clerk_user_id})
+            r = await cx.get(url, params={"clerkUserId": clerk_user_id}, headers=service_headers())
 
         if r.status_code == 200:
             return r.json()
@@ -493,6 +494,7 @@ async def _call_rag(query: str, top_k: int, filters: Optional[Dict[str, Any]] = 
             r = await cx.post(
                 f"{COVE_CORE_BASE_URL}/ai/rag/query",
                 json={"query": query, "top_k": top_k, "filters": filters, "intent": intent},
+                headers=service_headers(),
             )
         if r.status_code == 200:
             return r.json()
@@ -610,6 +612,7 @@ async def _call_fit_recommend(
             r = await cx.post(
                 f"{COVE_CORE_BASE_URL}/ai/fit/recommend",
                 json=payload,
+                headers=service_headers(),
             )
         if r.status_code == 200:
             return r.json()
@@ -3100,7 +3103,7 @@ async def agent_cart_add(body: AgentCartAddIn) -> AgentCartAddOut:
                 )
 
     if data is None or status_ok is None:
-        headers: Dict[str, str] = {"Content-Type": "application/json"}
+        headers: Dict[str, str] = {"Content-Type": "application/json", **service_headers()}
         if body.idempotencyKey:
             headers["Idempotency-Key"] = body.idempotencyKey
 

@@ -1,10 +1,14 @@
 """Verifies Clerk session tokens and exposes them to DRF as authentication."""
+import json
 import logging
 import time
+from functools import wraps
 
 import jwt
 import requests
 from django.conf import settings
+from django.http import JsonResponse
+from django.utils.crypto import constant_time_compare
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -90,3 +94,34 @@ class ClerkAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request):
         return "Bearer"
+
+
+def owner_only(view):
+    """
+    Refuse a request that names an account unless it proves it may act for it, with that
+    shopper's token or the AI core's service key. Guests are identified by their session
+    ID, which is random and known only to their browser.
+    """
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        try:
+            body = json.loads(request.body) if request.body else {}
+        except ValueError:
+            return JsonResponse({"error": "invalid_json"}, status=400)
+        claimed = set()
+        for field in ("clerkUserId", "clerk_user_id"):
+            claimed.update(request.GET.getlist(field))
+            claimed.add(str(body.get(field) or "") if isinstance(body, dict) else "")
+        claimed.discard("")
+
+        key = request.headers.get("X-Service-Key", "")
+        is_service = bool(settings.SERVICE_KEY) and constant_time_compare(key, settings.SERVICE_KEY)
+        if claimed and not is_service:
+            try:
+                signed_in = ClerkAuthentication().authenticate(request)
+            except AuthenticationFailed:
+                signed_in = None
+            if not signed_in or claimed != {signed_in[0].id}:
+                return JsonResponse({"error": "sign_in_required"}, status=401)
+        return view(request, *args, **kwargs)
+    return wrapped

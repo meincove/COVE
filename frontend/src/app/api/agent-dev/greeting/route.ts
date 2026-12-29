@@ -1,8 +1,6 @@
 // src/app/api/agent-dev/greeting/route.ts
 import { NextRequest, NextResponse } from "next/server";
-
-const CORE_BASE_URL =
-  process.env.COVE_AI_CORE_BASE_URL || "http://127.0.0.1:8000";
+import { aiCore } from "@/lib/server";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,15 +10,10 @@ export async function POST(req: NextRequest) {
     const payload = {
       userName: body.userName ?? null,
       guestSessionId: body.guestSessionId ?? null,
-      clerkUserId: body.clerkUserId ?? null,
       email: body.email ?? null,
     };
 
-    const res = await fetch(`${CORE_BASE_URL}/ai/assistant/greeting`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const res = await aiCore(req, "/ai/assistant/greeting", payload);
 
     if (!res.ok) {
       const text = await res.text();

@@ -7,6 +7,7 @@ import logging
 import httpx
 
 from app.config import DJANGO_BASE_URL
+from app.core.auth_context import service_headers
 
 log = logging.getLogger("cove.tools.cart")
 
@@ -85,7 +86,7 @@ async def cart_add(body: CartAddInput) -> CartAddOutput:
         if key in body and body[key]:
             payload[key] = body[key]
 
-    headers: Dict[str, str] = {"Content-Type": "application/json"}
+    headers: Dict[str, str] = {"Content-Type": "application/json", **service_headers()}
     if "idempotencyKey" in body and body["idempotencyKey"]:
         headers["Idempotency-Key"] = body["idempotencyKey"]
 
@@ -137,7 +138,7 @@ async def cart_get(params: CartGetInput) -> CartGetOutput:
     url = f"{base}/tools/cart.get"  # TODO: confirm real path
 
     async with httpx.AsyncClient(timeout=10) as cx:
-        resp = await cx.get(url, params=params)
+        resp = await cx.get(url, params=params, headers=service_headers())
 
     try:
         data = resp.json()

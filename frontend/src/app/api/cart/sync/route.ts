@@ -1,5 +1,6 @@
 // frontend/src/app/api/cart/sync/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { shopperAuth } from "@/lib/server";
 
 const DJANGO_BASE_URL = process.env.AI_CORE_DJANGO_URL || "http://127.0.0.1:8001";
 
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
         // Step 1: Clear existing cart
         await fetch(`${DJANGO_BASE_URL}/tools/cart.clear`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...(await shopperAuth()) },
             body: JSON.stringify({ clerkUserId, guestSessionId }),
         });
 
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
         for (const item of items || []) {
             await fetch(`${DJANGO_BASE_URL}/tools/cart.add`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...(await shopperAuth()) },
                 body: JSON.stringify({
                     variantId: item.variantId,
                     size: item.size,
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
         if (clerkUserId) params.set("clerkUserId", clerkUserId);
         if (guestSessionId) params.set("guestSessionId", guestSessionId);
 
-        const cartRes = await fetch(`${DJANGO_BASE_URL}/tools/cart.get?${params}`);
+        const cartRes = await fetch(`${DJANGO_BASE_URL}/tools/cart.get?${params}`, { headers: await shopperAuth() });
         const cartData = await cartRes.json();
 
         return NextResponse.json(cartData);

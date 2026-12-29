@@ -52,18 +52,14 @@ export function useProactiveSignals(onOffer: (offer: ProactiveResponse) => void)
                 return; // No signal for other pages yet
             }
 
-            // 2. Send Signal (skip if AI endpoint not configured)
-            const aiCoreUrl = process.env.NEXT_PUBLIC_AI_CORE_URL;
-            if (!aiCoreUrl) return; // AI features not configured
-
+            // 2. Send signal
             try {
-                const res = await fetch(`${aiCoreUrl}/ai/events`, {
+                const res = await fetch("/api/agent-dev/events", {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         signal,
                         context,
-                        user_id: user?.id || 'guest',
                         session_id: 'current-session' // simplified
                     })
                 });

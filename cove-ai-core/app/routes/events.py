@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, BackgroundTasks
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 from app.agents.proactive_agent import proactive_agent
 from app.services.session_state import SessionStateManager
@@ -11,7 +11,7 @@ router = APIRouter()
 class EventIn(BaseModel):
     signal: str  # VIEW_BRAND, VIEW_PRODUCT, CART_IDLE, CLICK_PRODUCT, CART_ADD
     context: Dict[str, Any] # { "brand": "nike", "url": "...", "slug": "..." }
-    user_id: Optional[str] = None
+    user_id: Optional[str] = Field(None, alias="clerkUserId")  # set by the frontend server
     session_id: Optional[str] = None
     guest_id: Optional[str] = None  # For session tracking
 
