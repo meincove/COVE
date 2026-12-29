@@ -100,5 +100,6 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 - **Decision:** list them, and check by installing into an empty environment.
 
 ## Known and not fixed yet
+- The search index keeps the catalogue file's stock numbers, and sales never update them. The assistant can suggest a sold-out size; checkout uses live stock and refuses it.
 - Collaborative filtering imports the Django project from inside the AI core, which cannot work once the two are deployed separately.
 - The catalogue has no shoes, but the outfit builder looks for tops, bottoms and shoes.

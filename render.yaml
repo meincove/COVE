@@ -22,7 +22,7 @@ services:
       - { key: CORS_ALLOWED_ORIGINS, sync: false }  # the shop's address, e.g. https://example.vercel.app
       - { key: STRIPE_SUCCESS_URL, sync: false }    # <shop>/payment/result?session_id={CHECKOUT_SESSION_ID}
       - { key: STRIPE_CANCEL_URL, sync: false }     # <shop>/checkout
-      - { key: CLERK_FRONTEND_API, sync: false }
+      - { key: CLERK_FRONTEND_API, value: outgoing-gar-4341.clerk.accounts.dev }  # public
       - { key: CLERK_SECRET_KEY, sync: false }
       - { key: STRIPE_SECRET_KEY, sync: false }
       - { key: STRIPE_WEBHOOK_SECRET, sync: false }
