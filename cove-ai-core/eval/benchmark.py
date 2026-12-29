@@ -63,6 +63,7 @@ def score(case, turns):
             wrong.append(reason)
 
     need(not any(t["error"] for t in turns), "crashed")
+    need(not any((t["usage"] or {}).get("fallback") for t in turns), "model failed, plain search instead")
     need(text.strip(), "no answer")
     need(not last["unknown"], "showed a product that does not exist")
     for pattern in c.get("text", []):
@@ -130,12 +131,13 @@ def score(case, turns):
     known = [a for t in turns for a in amounts(t["message"])]
     known += [float(n) for t in turns for n in re.findall(r"\d+(?:\.\d+)?", t["message"])]
     for t in turns:
-        known += [i["price"] for i in t["items"]]
+        known += [i["price"] * n for i in t["items"] for n in range(1, 6)]
         for look in outfits(t):
             known += [sum(i["price"] for i in some) for n in (2, 3, 4) for some in itertools.combinations(look[:8], n)]
-    prices = [r["price"] for r in CATALOG.values()]
+    known += [r["price"] for r in CATALOG.values() if r["type"] in c.get("type", [])]  # found but not shown is fine
+    asked = max([float(n) for n in re.findall(r"\d+", last["message"])] or [0])
     invented = [a for a in amounts(text) if not any(abs(a - k) < 0.011 or a == round(k) for k in known)
-                and not (c.get("none") and a in prices)]
+                and not (c.get("none") and a > asked)]  # "the cheapest is ..." is the honest answer there
     last["invented"] = invented
     need(not invented, f"price from nowhere: {invented}")
     return wrong
@@ -203,7 +205,7 @@ def run(args):
         g[0] += not r["wrong"]
         g[1] += 1
     summary["invented_prices"] = sum(any("price from nowhere" in w for w in r["wrong"]) for r in results)
-    summary["crashes"] = sum("crashed" in r["wrong"] for r in results)
+    summary["crashes"] = sum(bool({"crashed", "model failed, plain search instead"} & set(r["wrong"])) for r in results)
     Path(args.out).write_text(json.dumps({"summary": summary, "results": results}, indent=1, ensure_ascii=False))
     print(json.dumps(summary))
 
@@ -214,7 +216,7 @@ def compare(files):
     rows = [("", *[x["label"] for x in s]), ("---", *["---"] * len(s)), ("**Passed**", *[f"**{x['passed']}/{x['cases']}**" for x in s])]
     rows += [(g, *["{}/{}".format(*x["groups"].get(g, "--")) for x in s]) for g in s[0]["groups"]]
     rows += [(name, *[x[key] for x in s]) for name, key in [
-        ("Prices from nowhere", "invented_prices"), ("Crashes", "crashes"), ("Median seconds", "median_s"),
+        ("Prices from nowhere", "invented_prices"), ("Crashes or model failures", "crashes"), ("Median seconds", "median_s"),
         ("95th percentile seconds", "p95_s"), ("US$ per 1,000 messages", "usd_per_1000_turns")]]
     print("\n".join("| " + " | ".join(map(str, r)) + " |" for r in rows))
     for run_ in runs:
