@@ -3,6 +3,28 @@ from dotenv import load_dotenv
 # Forced reload for filter fix
 load_dotenv()
 
+import os
+
+if os.getenv("SENTRY_DSN"):
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.starlette import StarletteIntegration
+    from sentry_sdk.scrubber import DEFAULT_DENYLIST, EventScrubber
+
+    sentry_sdk.init(
+        dsn=os.environ["SENTRY_DSN"],
+        environment=os.getenv("ENV", "local"),
+        release=os.getenv("RENDER_GIT_COMMIT"),
+        auto_enabling_integrations=False,  # they import every AI library installed, about 60 MB
+        integrations=[StarletteIntegration(), FastApiIntegration()],
+        send_default_pii=False,
+        # Chats and try-on photos stay out of error reports, and so does SERVICE_KEY.
+        max_request_body_size="never",
+        max_breadcrumbs=0,
+        include_local_variables=False,
+        event_scrubber=EventScrubber(denylist=DEFAULT_DENYLIST + ["x-service-key"]),
+    )
+
 # Week 6: Validate configuration on startup
 from app.core.config_validator import validate_and_report
 try:
@@ -51,7 +73,6 @@ app.include_router(metrics.router, prefix="/api", tags=["metrics"])
 app.include_router(events.router)  # Phase 3: Proactive Agent
 
 from fastapi.staticfiles import StaticFiles
-import os
 
 # Create static dir if not exists
 static_path = os.path.join(os.path.dirname(__file__), "..", "static")

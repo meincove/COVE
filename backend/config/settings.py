@@ -69,6 +69,7 @@ if SENTRY_DSN:
     # Lazy import so Sentry remains optional
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.scrubber import DEFAULT_DENYLIST, EventScrubber
 
     sentry_sdk.init(
         dsn=SENTRY_DSN,
@@ -76,8 +77,12 @@ if SENTRY_DSN:
         traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
         profiles_sample_rate=SENTRY_PROFILES_SAMPLE_RATE,
         send_default_pii=False,
+        # Request bodies hold addresses, and variables and headers can hold SERVICE_KEY.
+        max_request_body_size="never",
+        include_local_variables=False,
+        event_scrubber=EventScrubber(denylist=DEFAULT_DENYLIST + ["x-service-key"]),
         environment=SENTRY_ENV,
-        release=os.getenv("GIT_COMMIT"),  # optional: set in CI
+        release=os.getenv("RENDER_GIT_COMMIT"),
     )
 
 # --- Structured logging (JSON to stdout) ---
@@ -333,6 +338,7 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10  # receipts are sent inside the Stripe webhook, which must not hang
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 

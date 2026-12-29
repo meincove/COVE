@@ -10,7 +10,7 @@ This will:
 3. Validate schema compliance
 """
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 import json
 from catalog.models import ProductMasterGroup, ColorGroup, ProductImage, SizeStockPrice
@@ -23,14 +23,19 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--file', type=str, required=True, help='Catalog JSON file path')
         parser.add_argument('--append', action='store_true', help='Append to existing data (default: clear first)')
+        parser.add_argument('--if-empty', action='store_true', help='Do nothing if products exist, so a deploy keeps live stock')
         parser.add_argument('--dry-run', action='store_true', help='Validate without saving')
 
+    @transaction.atomic  # a load that stops halfway leaves the old catalogue in place
     def handle(self, *args, **options):
+        if options['if_empty'] and ProductMasterGroup.objects.exists():
+            self.stdout.write('Products exist, nothing to load')
+            return
+
         catalog_path = Path(options['file'])
         
         if not catalog_path.exists():
-            self.stdout.write(self.style.ERROR(f'File not found: {catalog_path}'))
-            return
+            raise CommandError(f'File not found: {catalog_path}')
         
         # Load catalog
         self.stdout.write(f'📂 Loading catalog from {catalog_path}')
