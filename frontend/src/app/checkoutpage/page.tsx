@@ -19,10 +19,6 @@ export default function CheckoutPage() {
     return sum + item.price * item.quantity
   }, 0)
 
-  // Mock Tax/Shipping for display (Real calc happens in Stripe usually)
-  const shipping = subtotal > 150 ? 0 : 15.00
-  const total = subtotal + shipping
-
   if (items.length === 0) {
     return (
       <div className="min-h-[80vh] flex flex-col items-center justify-center space-y-6 bg-white">
@@ -49,6 +45,7 @@ export default function CheckoutPage() {
         <div className="flex items-center gap-4 mb-10">
           <button
             onClick={() => router.back()}
+            aria-label="Go back"
             className="p-2 bg-white rounded-full border border-gray-200 hover:bg-gray-50 transition"
           >
             <ArrowLeft size={20} />
@@ -68,10 +65,10 @@ export default function CheckoutPage() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="bg-white p-4 rounded-3xl border border-gray-100 shadow-sm flex gap-6 group hover:border-gray-200 transition-colors"
+                  className="bg-white p-4 rounded-3xl border border-gray-100 shadow-sm flex gap-4 sm:gap-6 group hover:border-gray-200 transition-colors"
                 >
                   {/* Image */}
-                  <div className="relative w-32 aspect-[3/4] bg-gray-100 rounded-xl overflow-hidden flex-shrink-0">
+                  <div className="relative w-24 sm:w-32 aspect-[3/4] bg-gray-100 rounded-xl overflow-hidden flex-shrink-0">
                     <Image
                       src={item.imageUrl}
                       alt={item.name}
@@ -81,7 +78,7 @@ export default function CheckoutPage() {
                   </div>
 
                   {/* Details */}
-                  <div className="flex-1 flex flex-col justify-between py-1">
+                  <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
                     <div>
                       <div className="flex justify-between items-start">
                         <div>
@@ -91,7 +88,7 @@ export default function CheckoutPage() {
                         <p className="font-bold text-lg">€{item.price.toFixed(2)}</p>
                       </div>
 
-                      <div className="flex gap-3 mt-4">
+                      <div className="flex flex-wrap gap-2 mt-4">
                         <span className="px-3 py-1 bg-gray-50 rounded-lg text-xs font-semibold uppercase text-gray-600 border border-gray-100">
                           Size: {item.size}
                         </span>
@@ -106,6 +103,7 @@ export default function CheckoutPage() {
                       {/* QTY Control */}
                       <div className="flex items-center gap-4 bg-gray-50 rounded-full px-4 py-2 border border-gray-100">
                         <button
+                          aria-label="Decrease quantity"
                           className="hover:text-black text-gray-400 transition ml-[-4px]"
                           onClick={() => updateItemQuantity(item.variantId, item.size, Math.max(1, item.quantity - 1))}
                         >
@@ -113,6 +111,7 @@ export default function CheckoutPage() {
                         </button>
                         <span className="font-bold text-sm min-w-[1.5em] text-center">{item.quantity}</span>
                         <button
+                          aria-label="Increase quantity"
                           className="hover:text-black text-gray-400 transition mr-[-4px]"
                           onClick={() => updateItemQuantity(item.variantId, item.size, item.quantity + 1)}
                         >
@@ -146,24 +145,6 @@ export default function CheckoutPage() {
           {/* RIGHT: Summary & Checkout */}
           <div className="lg:col-span-4 sticky top-32">
 
-            {/* AI Insight Card - Unique Feature */}
-            <div className="bg-gradient-to-br from-[#1a1a1a] to-black text-white p-6 rounded-3xl shadow-xl mb-6 relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-3 opacity-10">
-                <Sparkles size={100} />
-              </div>
-              <div className="flex items-center gap-2 mb-3 text-purple-300">
-                <Sparkles size={18} />
-                <span className="text-xs font-bold uppercase tracking-widest">Cove AI Analysis</span>
-              </div>
-              <p className="text-sm font-medium leading-relaxed opacity-90">
-                Your styling selection is cohesive. The <span className="text-white font-bold decoration-slice bg-gradient-to-r from-purple-500/50 to-blue-500/50 px-1 rounded">Minimalist Pants</span> pair perfectly with the chosen accessories.
-              </p>
-              <div className="mt-4 flex gap-2">
-                <div className="px-2 py-1 bg-white/10 rounded-md text-[10px] font-bold uppercase backdrop-blur-sm">Trend Match: 98%</div>
-                <div className="px-2 py-1 bg-white/10 rounded-md text-[10px] font-bold uppercase backdrop-blur-sm">Sustainable</div>
-              </div>
-            </div>
-
             {/* Order Summary */}
             <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-[0_20px_40px_-20px_rgba(0,0,0,0.1)]">
               <h2 className="text-xl font-bold mb-6">Order Summary</h2>
@@ -174,20 +155,15 @@ export default function CheckoutPage() {
                   <span className="font-medium text-black">€{subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-gray-600">
-                  <span>Estimated Shipping</span>
-                  <span className="font-medium text-black">{shipping === 0 ? "Free" : `€${shipping.toFixed(2)}`}</span>
+                  <span>Shipping</span>
+                  <span className="font-medium text-black">Calculated at checkout</span>
                 </div>
-                {shipping === 0 && (
-                  <div className="text-xs text-green-600 font-medium text-right">
-                    Free shipping applied (Orders over €150)
-                  </div>
-                )}
               </div>
 
               <div className="border-t border-dashed border-gray-200 py-4 mb-2">
-                <div className="flex justify-between text-xl font-black">
-                  <span>Total</span>
-                  <span>€{total.toFixed(2)}</span>
+                <div className="flex justify-between text-lg font-black">
+                  <span>Total before shipping</span>
+                  <span>€{subtotal.toFixed(2)}</span>
                 </div>
               </div>
 
@@ -195,7 +171,7 @@ export default function CheckoutPage() {
 
               <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-400">
                 <ShieldCheck size={14} />
-                <span>Secure SSL Encryption</span>
+                <span>Secure payment by Stripe</span>
               </div>
             </div>
 

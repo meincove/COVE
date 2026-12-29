@@ -8,7 +8,7 @@ from .pagination import StandardResultsSetPagination
 
 def product_queryset():
     return (
-        ProductMasterGroup.objects.all()
+        ProductMasterGroup.objects.filter(status="active")  # never drafts, trashed or archived
         .prefetch_related(
             "color_variants__images",
             "color_variants__sizes",

@@ -7,8 +7,6 @@ import { useParams, useSearchParams } from 'next/navigation'
 import VerticalGallery from '@/components/product/VerticalGallery'
 import ProductInfo from '@/components/product/ProductInfo'
 import ProductConfigurator from '@/components/product/ProductConfigurator'
-import ReviewsSection from '@/components/product/ReviewsSection'
-import RelatedProducts from '@/components/product/RelatedProducts'
 import { useProductStore } from '@/store/productStore'
 import { trackProductView } from '@/utils/analytics' // Analytics tracking (Dec 8)
 
@@ -217,24 +215,23 @@ export default function ProductPage() {
   // don’t show the error while we’re still loading
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center" />
+      <div className="min-h-screen bg-[#fafafa] flex items-center justify-center" role="status" aria-label="Loading product">
+        <div className="w-8 h-8 rounded-full border-2 border-black/10 border-t-black animate-spin" />
+      </div>
     )
   }
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-8">
+      <div className="min-h-screen bg-[#fafafa] text-black flex flex-col items-center justify-center p-8">
         <div className="max-w-md text-center">
           <p className="text-2xl font-bold mb-4">Product Not Found</p>
-          <p className="text-lg text-gray-400 mb-6">
+          <p className="text-lg text-gray-500 mb-8">
             The product you're looking for doesn't exist or has been removed.
-          </p>
-          <p className="text-sm text-gray-500 mb-8">
-            Product slug: <code className="bg-gray-800 px-2 py-1 rounded">{slugParam}</code>
           </p>
           <button
             onClick={() => window.location.href = '/shopping'}
-            className="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg font-medium transition-colors"
+            className="bg-black text-white hover:bg-gray-800 px-6 py-3 rounded-full font-medium transition-colors"
           >
             ← Back to Shopping
           </button>
@@ -245,7 +242,7 @@ export default function ProductPage() {
 
   if (!product.colors || product.colors.length === 0) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen bg-[#fafafa] text-black flex items-center justify-center">
         <p className="text-lg text-gray-400">No variants available for product</p>
       </div>
     )
@@ -327,10 +324,6 @@ export default function ProductPage() {
         </div>
 
       </div>
-
-      {/* Extra Sections (Full Width) */}
-      <RelatedProducts />
-      <ReviewsSection />
 
     </div>
   )

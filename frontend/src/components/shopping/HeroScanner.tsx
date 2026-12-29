@@ -510,12 +510,6 @@ export default function HeroScanner({ products, heightVh = 70, minHeight = 600 }
                 )}
             </div>
 
-            {/* debug */}
-            <div className="pointer-events-none absolute top-5 right-5 z-[95] text-[11px] text-black/40">
-                {dragging ? "dragging…" : "idle"}
-            </div>
-
-
         </section>
     )
 }

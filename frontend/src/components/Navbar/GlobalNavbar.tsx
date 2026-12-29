@@ -4,9 +4,10 @@ import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useRouter, usePathname } from "next/navigation"
 import { useUser, useClerk } from "@clerk/nextjs"
-import { ShoppingBag, Globe2, Heart, Menu, Box, Layers, Play } from "lucide-react"
+import { ShoppingBag, Heart, Menu, Box, Layers, Play } from "lucide-react"
 import clsx from "clsx"
 
+import CatalogLinks from "./CatalogLinks"
 import EnhancedSearchbar from "./EnhancedSearchbar"
 import { useCartStore } from "@/store/cartStore"
 import CartModal from "@/components/Catalog/CartModal"
@@ -120,7 +121,7 @@ export default function GlobalNavbar() {
                     {/* --- TOP BAR ROW --- */}
                     <motion.div
                         layout
-                        className="absolute top-0 left-0 right-0 h-[64px] grid grid-cols-[auto_1fr_auto] items-center px-4 md:px-6 z-20"
+                        className="absolute top-0 left-0 right-0 h-[64px] grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2 items-center px-4 md:px-6 z-20"
                     >
 
                         {/* LEFT: Branding + Buttons */}
@@ -128,7 +129,7 @@ export default function GlobalNavbar() {
                             <motion.button
                                 layout
                                 onClick={() => router.push("/")}
-                                className="text-lg font-black uppercase tracking-[0.2em] mr-4"
+                                className="text-lg font-black uppercase tracking-[0.2em] mr-1 md:mr-4"
                             >
                                 Cove
                             </motion.button>
@@ -165,7 +166,7 @@ export default function GlobalNavbar() {
                             layout
                             className={clsx(
                                 "transition-all duration-300 ease-spring",
-                                menuState === "search" ? "w-full pl-4" : "w-[280px] md:w-[360px]"
+                                menuState === "search" ? "w-full pl-4" : "w-full max-w-[360px] min-w-0"
                             )}
                         >
                             <EnhancedSearchbar
@@ -178,13 +179,6 @@ export default function GlobalNavbar() {
 
                         {/* RIGHT: Actions (No Brands Icon) */}
                         <div className="flex items-center gap-2 justify-end">
-
-                            {/* Lang (Static) */}
-                            <IconButton label="Language">
-                                <Globe2 size={18} strokeWidth={2} />
-                            </IconButton>
-
-                            <div className="w-[1px] h-6 bg-black/5 mx-1 hidden md:block" />
 
                             {/* Cart */}
                             <IconButton
@@ -234,15 +228,9 @@ export default function GlobalNavbar() {
                             >
                                 {/* Search Drawer */}
                                 {menuState === "search" && (
-                                    <div className="flex flex-col h-full items-center justify-center text-center">
-                                        <p className="text-xs font-bold text-black/30 uppercase tracking-widest mb-6">Popular Right Now</p>
-                                        <div className="flex flex-wrap justify-center gap-3 max-w-2xl">
-                                            {["Oversized Hoodie", "Cargo Pants", "Summer Linen", "Accessories", "Graphic Tees"].map(tag => (
-                                                <button key={tag} className="px-5 py-3 rounded-2xl bg-gray-50 hover:bg-black hover:text-white transition-all text-sm font-medium">
-                                                    {tag}
-                                                </button>
-                                            ))}
-                                        </div>
+                                    <div className="max-w-3xl mx-auto pt-4">
+                                        <p className="text-xs font-bold text-black/40 uppercase tracking-widest mb-4">Browse by type</p>
+                                        <CatalogLinks onNavigate={closeMenu} />
                                     </div>
                                 )}
 
@@ -251,7 +239,7 @@ export default function GlobalNavbar() {
                                     <div className="h-full flex flex-col">
                                         <div className="flex justify-between items-end mb-6 px-2">
                                             <h3 className="text-xl font-black uppercase tracking-tight">Select Brand</h3>
-                                            <button className="text-xs font-bold underline opacity-50 hover:opacity-100">View All</button>
+                                            <button onClick={() => { closeMenu(); router.push("/brands") }} className="text-xs font-bold underline opacity-60 hover:opacity-100">View All</button>
                                         </div>
 
                                         {loadingBrands ? (
@@ -290,24 +278,7 @@ export default function GlobalNavbar() {
 
                                 {/* Catalog Drawer */}
                                 {menuState === "catalog" && (
-                                    <div className="h-full grid grid-cols-3 gap-6">
-                                        {[
-                                            { title: "Men", items: ["New Arrivals", "Best Sellers", "Clothing", "Shoes"] },
-                                            { title: "Women", items: ["New Arrivals", "Trending", "Clothing", "Accessories"] },
-                                            { title: "Collections", items: ["Summer '26", "Streetwear", "Minimalist", "Workwear"] }
-                                        ].map((col, i) => (
-                                            <div key={i} className="bg-gray-50 p-6 rounded-3xl">
-                                                <h4 className="font-black uppercase tracking-tight mb-4">{col.title}</h4>
-                                                <ul className="space-y-3">
-                                                    {col.items.map(item => (
-                                                        <li key={item}>
-                                                            <button className="text-sm font-medium text-black/60 hover:text-black transition-colors">{item}</button>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ))}
-                                    </div>
+                                    <CatalogLinks onNavigate={closeMenu} />
                                 )}
 
                             </motion.div>
@@ -329,6 +300,7 @@ function IconButton({ children, onClick, badge, active, label, className }: { ch
         <div className={clsx("relative group", className)}>
             <button
                 onClick={onClick}
+                aria-label={label}
                 className={clsx(
                     "w-10 h-10 flex items-center justify-center rounded-full transition-all duration-300",
                     active ? "bg-black text-white" : "hover:bg-black/5 text-black/70"
@@ -355,13 +327,15 @@ function TextButton({ label, icon, active, onClick }: { label: string, icon: Rea
     return (
         <button
             onClick={onClick}
+            aria-label={label}
+            aria-expanded={active}
             className={clsx(
-                "hidden md:flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all",
+                "flex items-center gap-2 px-2.5 md:px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all",
                 active ? "bg-black text-white" : "hover:bg-black/5 text-black/60 hover:text-black"
             )}
         >
             {icon}
-            <span>{label}</span>
+            <span className="hidden md:inline">{label}</span>
         </button>
     )
 }

@@ -44,7 +44,8 @@ export function CheckoutButton({ className }: { className?: string }) {
         last_name: isSignedIn ? user?.lastName ?? null : null,
       } as const;
 
-      const { url } = await createCheckoutSession(payload, { token: await getToken() });
+      const { id, url } = await createCheckoutSession(payload, { token: await getToken() });
+      sessionStorage.setItem("checkout_session", id); // The result page empties the cart only for this checkout
       window.location.assign(url);
     } catch (e: any) {
       setErr(e?.message ?? "Could not start checkout. Please try again.");

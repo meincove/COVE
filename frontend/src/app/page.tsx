@@ -1,34 +1,22 @@
 "use client"
 
-import React, { useMemo, useState, useRef, useEffect, useCallback } from "react"
+import React, { useState, useRef, useEffect, useCallback } from "react"
 import { motion } from "framer-motion"
 import { useAuthModal } from "@/context/AuthModalContext"
 import ParticleWave from "@/components/ParticleWave"
 import CountUp from "@/components/CountUp"
-import { ArrowRight, Sparkles, ShoppingBag, Truck, RotateCcw, Building2, Star, Users } from "lucide-react"
+import { ArrowRight, Sparkles, ShoppingBag, Truck, Building2, Shirt, ShieldCheck, Wand2 } from "lucide-react"
 import { useRouter } from "next/navigation"
+
+// The brands in the catalogue
+const BRANDS = [
+  "BoldHues", "ComfortZone", "CoreBasics", "EcoHaven", "FlexFit", "FreeSpirit", "LuxeLine", "ModernHeritage",
+  "NordicThread", "SimpleStack", "StreetVibe", "TechUrban", "TimelessCo", "UrbanPulse",
+]
 
 export default function WelcomePage() {
   const router = useRouter()
   const { openAuthModal } = useAuthModal()
-
-  const partnerBrands = useMemo(
-    () => [
-      "GUCCI",
-      "PRADA",
-      "VERSACE",
-      "DIOR",
-      "CHANEL",
-      "BALENCIAGA",
-      "FENDI",
-      "GIVENCHY",
-      "VALENTINO",
-      "BURBERRY",
-      "SAINT LAURENT",
-      "BOTTEGA VENETA",
-    ],
-    []
-  )
 
   const handleEnter = (target: "shop" | "platform") => {
     // Open the new AuthModal directly
@@ -40,7 +28,9 @@ export default function WelcomePage() {
       localStorage.setItem('cove_destination', destination)
     }
 
-    openAuthModal("sign-up", destination)
+    // Shoppers can browse without an account; partners need one
+    if (target === "shop") router.push(destination)
+    else openAuthModal("sign-up", destination)
   }
 
   // Scroll progress tracking for ParticleWave animation
@@ -132,13 +122,13 @@ export default function WelcomePage() {
               <div className="flex gap-6 sm:gap-8 md:gap-10 text-center">
                 <div>
                   <div className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-gray-900">
-                    <CountUp end={50} suffix="+" duration={2000} />
+                    <CountUp end={15} duration={2000} />
                   </div>
                   <div className="text-xs sm:text-sm md:text-base text-gray-500">Brands</div>
                 </div>
                 <div>
                   <div className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-gray-900">
-                    <CountUp end={10} suffix="K+" duration={2000} />
+                    <CountUp end={1933} duration={2000} />
                   </div>
                   <div className="text-xs sm:text-sm md:text-base text-gray-500">Products</div>
                 </div>
@@ -186,32 +176,32 @@ export default function WelcomePage() {
               {
                 icon: Sparkles,
                 title: "AI Personal Stylist",
-                description: "Bubbles learns your style and creates personalized outfits just for you. No more endless scrolling."
+                description: "Describe the occasion, budget or mood in your own words. Bubbles, our AI assistant, puts the outfit together."
               },
               {
                 icon: ShoppingBag,
                 title: "Curated Collections",
-                description: "We partner with the best brands to bring you hand-picked collections that match your aesthetic."
+                description: "Browse 15 brands by type, tier and fit, all in one place."
               },
               {
                 icon: Truck,
-                title: "Fast & Free Shipping",
-                description: "Free shipping on orders over $100. Express delivery available to get your looks faster."
+                title: "Standard or Express",
+                description: "Choose your delivery speed at checkout. You see the exact shipping cost before you pay."
               },
               {
-                icon: RotateCcw,
-                title: "Easy Returns",
-                description: "Not the right fit? Return any item within 30 days, no questions asked. We make it simple."
+                icon: Shirt,
+                title: "Outfit Builder",
+                description: "See complete looks side by side on one canvas and swap pieces until it feels right."
               },
               {
-                icon: Star,
-                title: "Premium Quality",
-                description: "Every item is vetted for quality. We only work with brands that meet our high standards."
+                icon: ShieldCheck,
+                title: "Checked Answers",
+                description: "Prices and sizes are checked against the catalogue before Bubbles replies."
               },
               {
-                icon: Users,
-                title: "Community Driven",
-                description: "Join thousands of style-conscious shoppers who trust COVE for their wardrobe needs."
+                icon: Wand2,
+                title: "Virtual Try-On",
+                description: "Upload a photo and preview a look on yourself with an AI-generated image."
               }
             ].map((prop, idx) => (
               <motion.div
@@ -243,8 +233,8 @@ export default function WelcomePage() {
           viewport={{ once: true }}
           className="text-center mb-10 sm:mb-14"
         >
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 sm:mb-5">Trusted by the Best</h2>
-          <p className="text-lg sm:text-xl md:text-xl text-gray-500">World-class brands, one platform.</p>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 sm:mb-5">Brands on COVE</h2>
+          <p className="text-lg sm:text-xl md:text-xl text-gray-500">Fifteen labels in one demo catalogue.</p>
         </motion.div>
 
         {/* Brand Marquee */}
@@ -257,7 +247,7 @@ export default function WelcomePage() {
             transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
             className="flex gap-8 sm:gap-12 md:gap-16 whitespace-nowrap"
           >
-            {[...partnerBrands, ...partnerBrands].map((brand, idx) => (
+            {[...BRANDS, ...BRANDS].map((brand, idx) => (
               <div
                 key={`${brand}-${idx}`}
                 className="text-lg sm:text-2xl md:text-3xl font-bold text-gray-300 hover:text-gray-900 transition-colors cursor-default tracking-wider"

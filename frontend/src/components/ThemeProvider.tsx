@@ -9,7 +9,7 @@ export function ThemeProvider(props: ThemeProviderProps) {
       {...props}
       attribute="class"
       enableSystem={false}
-      defaultTheme="dark"
+      forcedTheme="light"
       disableTransitionOnChange={false}
     />
   )

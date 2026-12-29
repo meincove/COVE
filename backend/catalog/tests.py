@@ -2,7 +2,7 @@
 from django.test import TestCase
 from django.urls import URLPattern, get_resolver
 
-from catalog.models import Brand
+from catalog.models import Brand, ProductMasterGroup
 
 # Every view a visitor may write to without signing in. Adding one is a decision, not an accident.
 PUBLIC_WRITES = {
@@ -45,6 +45,13 @@ class PublicSurfaceTests(TestCase):
         body = self.client.get(f"/api/brands/{brand.slug}/").json()
         self.assertEqual(body["brand_name"], "Acme")
         self.assertFalse([k for k in body if any(w in k for w in ("stripe", "vat", "tax", "iban", "phone", "contact"))])
+
+    def test_only_active_products_are_public(self):
+        for s in ("active", "draft", "trashed", "archived"):
+            ProductMasterGroup.objects.create(product_id=s, name=s, slug=s, status=s, brand_id="b1", type="tee", tier="basic", base_price=10)
+        listed = [p["slug"] for p in self.client.get("/api/products/").json()["results"]]
+        self.assertEqual(listed, ["active"])
+        self.assertEqual(self.client.get("/api/products/draft/").status_code, 404)
 
     def test_debug_and_identity_routes_are_gone(self):
         for path in ("/api/debug/brands/", "/api/debug/products/", "/tools/identity.resolve", "/admin/"):

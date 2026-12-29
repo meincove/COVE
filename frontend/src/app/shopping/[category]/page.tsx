@@ -8,6 +8,7 @@ import { UiProduct, resolveImgPath, FALLBACK_IMG } from "@/lib/catalog/shared"
 import { uiProductToCatalogCard } from "@/lib/catalog/adapter"
 import HeroScanner from "@/components/shopping/HeroScanner"
 import CategoryBanner from "@/components/shopping/CategoryBanner"
+import CatalogStatus, { type LoadStatus } from "@/components/shopping/CatalogStatus"
 import ProductGridCard from "@/components/shopping/ProductGridCard"
 
 // --- Shared Types & Utils (duplicated from shopping/page.tsx for isolation) ---
@@ -90,6 +91,7 @@ export default function CategoryPage() {
 
     const [allProducts, setAllProducts] = useState<UiProduct[]>([])
     const [searchValue, setSearchValue] = useState("")
+    const [status, setStatus] = useState<LoadStatus>("loading")
     const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
 
     // Fetch All Data (could be optimized to fetch by category, but simplified for now)
@@ -103,9 +105,9 @@ export default function CategoryPage() {
                     const json = await res.json()
                     const items: ApiProduct[] = json.results || []
                     const mapped = items.map(mapApi)
-                    if (!cancelled) setAllProducts(mapped)
+                    if (!cancelled) { setAllProducts(mapped); setStatus("ready") }
                 } catch {
-                    if (!cancelled) setAllProducts([])
+                    if (!cancelled) setStatus("error")
                 }
             })()
         return () => {
@@ -197,6 +199,10 @@ export default function CategoryPage() {
     }
     const onResetAll = () => setActiveFilters({})
 
+    if (!categoryProducts.length) {
+        return <LshapedNavbar><CatalogStatus status={status} emptyTitle={`No products in "${currentCategory}"`} /></LshapedNavbar>
+    }
+
     return (
         <LshapedNavbar
             searchValue={searchValue}
@@ -237,7 +243,7 @@ export default function CategoryPage() {
                                     {currentCategory}
                                 </h2>
                                 <p className="text-sm text-black/60 leading-relaxed max-w-sm mb-6 line-clamp-3">
-                                    Curated selection of premium {currentCategory}s from top global brands.
+                                    {categoryProducts.length} pieces from {uniq(categoryProducts.map(p => p.brandId ?? "")).length} brands.
                                 </p>
 
                                 {/* "Scroll to Grid" Button */}
@@ -293,17 +299,8 @@ export default function CategoryPage() {
                     <div id="product-grid" className="px-6 md:px-12 scroll-mt-24">
                         <div className="mb-8 flex items-end justify-between">
                             <div>
-                                <h2 className="text-2xl font-bold text-black mb-1">All {currentCategory}s</h2>
+                                <h2 className="text-2xl font-bold text-black mb-1">All {currentCategory}</h2>
                                 <p className="text-sm text-black/40">{products.length} items available</p>
-                            </div>
-
-                            {/* Simple Quick Filters (Placeholder for Phase 3) */}
-                            <div className="flex gap-2">
-                                {['Price', 'Brand', 'Size'].map(f => (
-                                    <button key={f} className="px-4 py-2 rounded-full border border-black/10 text-xs font-medium hover:bg-black hover:text-white transition-colors">
-                                        {f} +
-                                    </button>
-                                ))}
                             </div>
                         </div>
 
@@ -318,4 +315,3 @@ export default function CategoryPage() {
         </LshapedNavbar>
     )
 }
-
