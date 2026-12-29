@@ -1,6 +1,6 @@
 import React from 'react';
 import { useOutfitStore, ProductCandidate } from '@/hooks/useOutfitStore';
-import { Search, ZoomIn, ZoomOut, RotateCcw, MousePointer2, Move, Sparkles, Trash2, RefreshCw, Loader2, CheckCircle2, Circle } from 'lucide-react';
+import { Trash2, RefreshCw } from 'lucide-react';
 import OutfitBoard from '@/components/outfit-builder/OutfitBoard';
 import VTOModal from '@/components/outfit-builder/VTOModal';
 
@@ -114,32 +114,9 @@ const CanvasWorkspace: React.FC = () => {
                 </button>
             </div>
 
-            {/* Floating Thinking Process Overlay (Fixed UI on top of canvas) */}
-            <div className="absolute top-8 left-1/2 -translate-x-1/2 z-50 w-full max-w-4xl pointer-events-none">
-                {/* Only children pointer events enabled */}
-                <div className="flex gap-4 overflow-x-auto pb-4 mask-fade-right min-h-[60px] justify-center pointer-events-auto">
-                    {processSteps.length === 0 && !hasItems && (
-                        <div className="text-sm text-gray-400 italic bg-white/80 backdrop-blur px-4 py-2 rounded-full border border-gray-100 shadow-sm">
-                            Start chatting to see agent thinking steps...
-                        </div>
-                    )}
-                    {processSteps.map((step) => (
-                        <div key={step.id}
-                            className={`flex items-center gap-3 px-4 py-3 rounded-full border shadow-sm whitespace-nowrap transition-all ${step.status === 'active' ? 'bg-blue-50 border-blue-200 text-blue-700 animate-pulse' :
-                                step.status === 'completed' ? 'bg-white border-green-100 text-green-700' : 'bg-gray-100 border-gray-200 text-gray-500'
-                                }`}>
-                            {step.status === 'active' && <Loader2 className="w-4 h-4 animate-spin" />}
-                            {step.status === 'completed' && <CheckCircle2 className="w-4 h-4" />}
-                            {step.status === 'pending' && <Circle className="w-4 h-4" />}
-                            <span className="text-sm font-medium">{step.message}</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-
             {/* Punnable Canvas Content */}
             <div
-                className="w-full h-full p-8 transition-transform duration-75 ease-out origin-center"
+                className="w-full h-full overflow-y-auto p-4 lg:p-8 transition-transform duration-75 ease-out origin-center"
                 style={{
                     transform: `translate(${pan.x}px, ${pan.y}px)`
                 }}

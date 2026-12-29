@@ -107,7 +107,7 @@ const ChatInterface: React.FC = () => {
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: "100%", opacity: 0 }}
                         transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                        className="w-full h-[85%] bg-white rounded-t-2xl shadow-xl border border-gray-200 flex flex-col relative pointer-events-auto"
+                        className="w-full h-full lg:h-[85%] bg-white lg:rounded-t-2xl shadow-xl border border-gray-200 flex flex-col relative pointer-events-auto"
                     >
                         {/* Header */}
                         <div className="h-12 flex items-center justify-between px-4 border-b border-gray-100 bg-white rounded-t-2xl z-20 shrink-0">

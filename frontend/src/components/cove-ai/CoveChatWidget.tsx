@@ -879,7 +879,7 @@ const CoveChatWidget = forwardRef<{
 
         // ✨ ROBUSTNESS: Hydrate OutfitStore directly from final items
         // This ensures AgenticOutfitBuilder has data even if streaming events failed
-        const { setCategoryState, setActiveCategory } = useOutfitStore.getState();
+        const { setActiveCategory } = useOutfitStore.getState();
 
         // Group items by category
         const grouped: Record<string, ProductCandidate[]> = {};
@@ -889,7 +889,7 @@ const CoveChatWidget = forwardRef<{
           // Normalize category
           let cat = item.category || item.type || 'Other';
           const lower = cat.toLowerCase();
-          if (lower.includes('top') || lower.includes('shirt') || lower.includes('sweater')) cat = 'Tops';
+          if (/top|shirt|sweater|hoodie|tee/.test(lower)) cat = 'Tops';
           else if (lower.includes('bottom') || lower.includes('pant') || lower.includes('jean') || lower.includes('short')) cat = 'Bottoms';
           else if (lower.includes('shoe') || lower.includes('sneaker') || lower.includes('boot')) cat = 'Shoes';
           else cat = cat.charAt(0).toUpperCase() + cat.slice(1);
@@ -912,13 +912,10 @@ const CoveChatWidget = forwardRef<{
           if (!firstCategory) firstCategory = cat;
         });
 
-        // Update Store
-        Object.keys(grouped).forEach(cat => {
-          setCategoryState(cat, {
-            status: "found",
-            candidates: grouped[cat],
-            totalFound: grouped[cat].length
-          });
+        // Replace, not merge: the store still holds every item the agents looked at on the way
+        useOutfitStore.setState({
+          categories: Object.fromEntries(Object.entries(grouped).map(([cat, candidates]) =>
+            [cat, { status: "found" as const, candidates, totalFound: candidates.length }]))
         });
 
         if (firstCategory) setActiveCategory(firstCategory);

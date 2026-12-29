@@ -121,7 +121,6 @@ export default function OutfitBoard({
         savedOutfits.some(o => o.slugs.length === items.length && items.every(i => o.slugs.includes(i.slug)));
 
     // State for image generation simulation
-    const [generatingId, setGeneratingId] = useState<string | null>(null);
 
     // Use store actions
     const { setAnchoredItem, anchoredItem } = useOutfitStore();
@@ -131,15 +130,6 @@ export default function OutfitBoard({
         const groups: Record<string, ProductCandidate[]> = {};
         items.forEach(i => (groups[i.category || 'Other'] ??= []).push(i));
         return groups;
-    };
-
-    const handleImageGenerate = (slug: string) => {
-        setGeneratingId(slug);
-        // Mock generation delay
-        setTimeout(() => {
-            setGeneratingId(null);
-            // In a real app, this would trigger a store update or open a modal
-        }, 2000);
     };
 
     return (
@@ -206,7 +196,6 @@ export default function OutfitBoard({
                                                         <div className="grid grid-cols-2 gap-4">
                                                             {catItems.map((item, idx) => {
                                                                 const isAnchored = anchoredItem?.slug === item.slug;
-                                                                const isGenerating = generatingId === item.slug;
 
                                                                 return (
                                                                     <motion.div
@@ -231,7 +220,7 @@ export default function OutfitBoard({
                                                                             )}
 
                                                                             {/* Floating Actions on Image - Added z-10 for clickability */}
-                                                                            <div className="absolute top-2 right-2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10">
+                                                                            <div className="absolute top-2 right-2 flex flex-col gap-2 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 z-10">
                                                                                 {/* Anchor Button */}
                                                                                 <button
                                                                                     onClick={(e) => {
@@ -239,29 +228,10 @@ export default function OutfitBoard({
                                                                                         setAnchoredItem(isAnchored ? null : { category: item.category || '', slug: item.slug });
                                                                                     }}
                                                                                     className={`p-2 rounded-full shadow-md backdrop-blur-md transition-all hover:scale-110 active:scale-95 cursor-pointer ${isAnchored ? 'bg-violet-600 text-white' : 'bg-white/90 text-neutral-600 hover:text-violet-600'}`}
-                                                                                    title={isAnchored ? "Unanchor" : "Anchor Item"}
+                                                                                    aria-label={isAnchored ? `Hide details of ${item.title}` : `Show details of ${item.title}`}
+                                                                                    title={isAnchored ? "Hide details" : "Show details"}
                                                                                 >
                                                                                     <div className={`w-3.5 h-3.5 border-2 border-current rounded-full ${isAnchored ? 'bg-white' : ''}`} />
-                                                                                </button>
-                                                                            </div>
-
-                                                                            {/* Image Build / Generate Action */}
-                                                                            <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10">
-                                                                                <button
-                                                                                    onClick={(e) => {
-                                                                                        e.stopPropagation();
-                                                                                        handleImageGenerate(item.slug);
-                                                                                    }}
-                                                                                    className={`p-2 rounded-full shadow-md backdrop-blur-md transition-all hover:scale-110 active:scale-95 cursor-pointer ${isGenerating ? 'bg-violet-100 text-violet-600' : 'bg-white/90 text-neutral-700 hover:bg-violet-50 hover:text-violet-600'
-                                                                                        }`}
-                                                                                    title="Generate Image"
-                                                                                    disabled={isGenerating}
-                                                                                >
-                                                                                    {isGenerating ? (
-                                                                                        <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                                                                                    ) : (
-                                                                                        <Sparkles className="w-3.5 h-3.5" />
-                                                                                    )}
                                                                                 </button>
                                                                             </div>
                                                                         </div>

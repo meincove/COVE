@@ -61,7 +61,7 @@ const InfoPanel: React.FC = () => {
             <div className="h-full bg-white border-r border-gray-200 p-6 flex flex-col items-center justify-center text-center text-gray-400">
                 <Info className="w-12 h-12 mb-4 opacity-50" />
                 <h3 className="text-lg font-medium text-gray-600 mb-2">No Item Selected</h3>
-                <p className="text-sm">Click the anchor icon <span className="inline-block w-4 h-4 border border-gray-400 rounded-full"></span> on any product to view details.</p>
+                <p className="text-sm">Click the circle <span className="inline-block w-4 h-4 border border-gray-400 rounded-full"></span> on any product to view details.</p>
             </div>
         );
     }
