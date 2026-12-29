@@ -7,6 +7,8 @@ import { useParams, useSearchParams } from 'next/navigation'
 import VerticalGallery from '@/components/product/VerticalGallery'
 import ProductInfo from '@/components/product/ProductInfo'
 import ProductConfigurator from '@/components/product/ProductConfigurator'
+import ErrorState from '@/components/ui/ErrorState'
+import WakingNote from '@/components/ui/WakingNote'
 import { useProductStore } from '@/store/productStore'
 import { trackProductView } from '@/utils/analytics' // Analytics tracking (Dec 8)
 
@@ -60,6 +62,7 @@ export default function ProductPage() {
   )
   const [defaultQuantity, setDefaultQuantity] = useState<number>(0)
   const [isLoading, setIsLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   // Snapshot coming from the catalog modal (if user came via "Go to Store")
   const storedProduct = useProductStore((state) => state.product) as any
@@ -72,6 +75,7 @@ export default function ProductPage() {
     async function fetchProduct() {
       try {
         setIsLoading(true)
+        setLoadFailed(false)
 
         // hit our Next.js proxy, which already returns UiProduct shape
         // Pass both slug and variantId for the most accurate data
@@ -80,6 +84,7 @@ export default function ProductPage() {
         const res = await fetch(apiUrl, { cache: 'no-store' })
 
         if (!res.ok) {
+          setLoadFailed(res.status !== 404)
           try {
             const errorData = await res.json()
             console.error('Failed to fetch product:', res.status, errorData)
@@ -176,6 +181,7 @@ export default function ProductPage() {
         setDefaultQuantity(resolvedQty)
       } catch (err) {
         console.error('Error fetching product', err)
+        setLoadFailed(true)
         setProduct(null)
         setDefaultSelectedSize(null)
         setDefaultQuantity(0)
@@ -215,8 +221,17 @@ export default function ProductPage() {
   // don’t show the error while we’re still loading
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#fafafa] flex items-center justify-center" role="status" aria-label="Loading product">
+      <div className="min-h-screen bg-[#fafafa] flex flex-col items-center justify-center" role="status" aria-label="Loading product">
         <div className="w-8 h-8 rounded-full border-2 border-black/10 border-t-black animate-spin" />
+        <WakingNote />
+      </div>
+    )
+  }
+
+  if (loadFailed) {
+    return (
+      <div className="min-h-screen bg-[#fafafa] flex items-center justify-center p-8">
+        <ErrorState title="We couldn't load this product" message="Please try again in a moment." onRetry={() => window.location.reload()} />
       </div>
     )
   }

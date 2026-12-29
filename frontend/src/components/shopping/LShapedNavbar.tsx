@@ -253,7 +253,7 @@ export default function LShapedNavbar({
                                     <div key={group.label}>
                                         <FilterItem
                                             label={group.label}
-                                            count={selectedCount}
+                                            count={selectedCount || undefined}
                                             isActive={isAnyOptionActive}
                                             onClick={() => setOpenGroup(prev => prev === group.label ? null : group.label)}
                                         />
@@ -490,7 +490,7 @@ function TextButton({ label, icon, active, onClick }: { label: string, icon: Rea
             )}
         >
             {icon}
-            <span className="hidden md:inline">{label}</span>
+            <span className="hidden xl:inline">{label}</span>
         </button>
     )
 }

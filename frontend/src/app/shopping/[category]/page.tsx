@@ -100,7 +100,7 @@ export default function CategoryPage() {
             ; (async () => {
                 try {
                     // Fetch all products (effectively unlimited for now)
-                    const res = await fetch(`${API_BASE}/api/products/?page=1&page_size=10000`, { cache: "no-store" })
+                    const res = await fetch(`${API_BASE}/api/products/?page=1&page_size=10000`, { cache: "no-store", signal: AbortSignal.timeout(90_000) })
                     if (!res.ok) throw new Error(`HTTP ${res.status}`)
                     const json = await res.json()
                     const items: ApiProduct[] = json.results || []

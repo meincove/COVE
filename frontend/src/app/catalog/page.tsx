@@ -6,6 +6,7 @@
 import { useRef, useState, useEffect } from 'react'
 import CatalogModalRoot from '@/components/Catalog/CatalogModalRoot'
 import CatalogTierSection from '@/components/Catalog/CatalogTierSection'
+import WakingNote from '@/components/ui/WakingNote'
 import { resolveImgPath } from '@/lib/catalog/shared'
 import type { CatalogData, CatalogCard, ProductColor } from '@/types/product'
 import type { TierFilters, TierFilterState, TierKey } from '@/types/filters'
@@ -110,7 +111,7 @@ export default function CatalogPage() {
         // Fetch all pages (backend now allows up to 500 per page)
         while (hasMore) {
           const apiBase = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8001';
-          const response = await fetch(`${apiBase}/api/products/?page=${page}&page_size=500`)
+          const response = await fetch(`${apiBase}/api/products/?page=${page}&page_size=500`, { signal: AbortSignal.timeout(90_000) })
 
           if (!response.ok) {
             throw new Error(`Failed to fetch products: ${response.statusText}`)
@@ -186,6 +187,7 @@ export default function CatalogPage() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
           <p className="text-gray-700">Loading catalog...</p>
+          <WakingNote />
         </div>
       </main>
     )
@@ -197,7 +199,7 @@ export default function CatalogPage() {
       <main className="w-full min-h-screen flex items-center justify-center bg-[#F1F3E0]">
         <div className="text-center max-w-md">
           <p className="text-red-600 mb-4">Error loading catalog</p>
-          <p className="text-gray-600 text-sm">{error}</p>
+          <p className="text-gray-600 text-sm">Please check your connection and try again.</p>
           <button
             onClick={() => window.location.reload()}
             className="mt-4 px-4 py-2 bg-black text-white rounded hover:bg-gray-800"

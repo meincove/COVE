@@ -182,7 +182,9 @@ export default function FloatingChatbot() {
 
             {/* Launcher (When Closed) */}
             {!isOpen && (
-                <motion.div
+                <motion.button
+                    type="button"
+                    aria-label="Chat with Bubbles"
                     initial={{ opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.8 }}
@@ -191,10 +193,11 @@ export default function FloatingChatbot() {
                     onClick={toggleChat}
                 >
                     <BubblesStatusPill
+                        compact
                         isThinking={isThinking}
                         thinkingSteps={thinkingSteps}
                     />
-                </motion.div>
+                </motion.button>
             )}
 
             {/* Chat Window */}
@@ -204,7 +207,9 @@ export default function FloatingChatbot() {
                         {/* Minimized Pill - Only show when minimized */}
                         <AnimatePresence>
                             {isMinimized && (
-                                <motion.div
+                                <motion.button
+                                    type="button"
+                                    aria-label="Chat with Bubbles"
                                     key="minimized-pill"
                                     initial={{ opacity: 0, scale: 0.8, y: 20 }}
                                     animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -214,10 +219,11 @@ export default function FloatingChatbot() {
                                     onClick={() => setIsMinimized(false)}
                                 >
                                     <BubblesStatusPill
+                                        compact
                                         isThinking={isThinking}
                                         thinkingSteps={thinkingSteps}
                                     />
-                                </motion.div>
+                                </motion.button>
                             )}
                         </AnimatePresence>
 

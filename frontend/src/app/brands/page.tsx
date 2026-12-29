@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
+import WakingNote from "@/components/ui/WakingNote"
 
 type Brand = {
     brand_id: string
@@ -27,7 +28,7 @@ export default function BrandsPage() {
         async function fetchBrands() {
             try {
                 const apiBase = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8001';
-                const res = await fetch(`${apiBase}/api/brands/`)
+                const res = await fetch(`${apiBase}/api/brands/?page_size=1000`, { signal: AbortSignal.timeout(90_000) })
                 if (res.ok) {
                     const data = await res.json()
                     setBrands(data.results || [])
@@ -43,8 +44,9 @@ export default function BrandsPage() {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-black flex items-center justify-center">
+            <div className="min-h-screen bg-black flex flex-col items-center justify-center">
                 <p className="text-white text-xl">Loading brands...</p>
+                <WakingNote />
             </div>
         )
     }

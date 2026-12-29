@@ -98,7 +98,7 @@ export default function ShoppingPageClient() {
         let cancelled = false
             ; (async () => {
                 try {
-                    const res = await fetch(`${API_BASE}/api/products/?page=1&page_size=10000`, { cache: "no-store" })
+                    const res = await fetch(`${API_BASE}/api/products/?page=1&page_size=10000`, { cache: "no-store", signal: AbortSignal.timeout(90_000) })
                     if (!res.ok) throw new Error(`HTTP ${res.status}`)
                     const json = await res.json()
                     // Handle pagination or array
@@ -269,7 +269,7 @@ export default function ShoppingPageClient() {
                                     </h2>
                                     <p className="text-sm text-black/60 leading-relaxed max-w-sm mb-6 line-clamp-3">
                                         Featuring {brandCount} Brand{brandCount !== 1 ? 's' : ''}.
-                                        Explore our premium range of {section.title.toLowerCase()}s.
+                                        Explore our premium {section.title.toLowerCase()} range.
                                         Crafted for style and comfort.
                                     </p>
 
