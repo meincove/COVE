@@ -151,17 +151,24 @@ function isEmailConfirmationMeta(
 
 // ✨ PHASE 6: Props for mode-specific behavior
 // ✨ BUBBLES: Added onThinkingChange for status pill
-interface CoveChatWidgetProps {
-  mode?: 'chat' | 'outfit_builder';
-  onThinkingChange?: (thinking: boolean, steps: { icon: string; status: string }[]) => void;
-  onQuickAction?: (text: string) => void;
+export interface CoveChatWidgetProps {
+  onThinkingChange?: (isThinking: boolean, steps: { icon: string; status: string }[]) => void;
+  onQuickAction?: (action: string) => void;
   onTabChange?: (tab: 'chat' | 'outfit_builder' | 'cart') => void;
   onOutfitReady?: () => void;
   uploadedImage?: { file: File; preview: string } | null;
   onTriggerImageUpload?: () => void;
+  mode?: 'chat' | 'outfit_builder'; // Sets the sessionType sent to the AI core
+  // 'widget': floating chat, builder mode shows the compact outfit builder.
+  // 'workspace': /outfit-builder page, always shows chat because the canvas shows the outfit.
+  layout?: 'widget' | 'workspace';
 }
 
-function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, onTabChange, onOutfitReady, uploadedImage, onTriggerImageUpload }: CoveChatWidgetProps, ref: React.Ref<{ sendQuickMessage: (msg: string, image?: File) => void; clearChat: () => void }>) {
+const CoveChatWidget = forwardRef<{
+  sendQuickMessage: (text: string, image?: File) => void;
+  clearChat: () => void;
+}, CoveChatWidgetProps>(({ onThinkingChange, onQuickAction, onTabChange, onOutfitReady, uploadedImage, onTriggerImageUpload, mode = 'chat', layout = 'widget' }, ref) => {
+  const isWorkspace = layout === 'workspace';
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -228,7 +235,13 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
   }, [messages, isStreamingProgress, agenticEvents.length]);
 
   // Subscribe to store for reactive UI updates
-  const { categories: outfitCategories, reset: resetOutfitStore } = useOutfitStore();
+  const { categories: outfitCategories, reset: resetOutfitStoreNow } = useOutfitStore();
+
+  // The floating chat clears the last outfit on every new message, so "Outfit Ready" never goes stale.
+  // In the workspace the same store is the canvas, so a follow-up message must not wipe it.
+  const resetOutfitStore = () => {
+    if (!isWorkspace) resetOutfitStoreNow();
+  };
 
   // Auto-open panel when candidates are found (UX Restoration)
   useEffect(() => {
@@ -246,7 +259,7 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
 
   // Week 6: Chat history persistence
   const sessionId = guestSessionId || ensureGuestSessionId();
-  const { history, isLoading: historyLoading, saveMessage } = useChatHistory(sessionId);
+  const { history, isLoading: historyLoading, saveMessage, clearHistory } = useChatHistory(sessionId);
 
   // ✨ PHASE 6: Centralized Outfit Event Processing
   // Updates the global outfit store from streaming events (normalizes categories etc.)
@@ -436,6 +449,7 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
   // ✨ BUBBLES: Expose sendQuickMessage method to parent via ref
   useImperativeHandle(ref, () => ({
     clearChat: () => {
+      clearHistory(); // Call backend to clear history!
       setMessages([]);
       setHasStartedChat(false);
       setHasSentGreeting(false);
@@ -507,7 +521,7 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
         setLoading(false);
       }
     }
-  }), [hasStartedChat, isSignedIn, user, guestSessionId, ensureGuestSessionId, mode, saveMessage, sendStreamingQuery]);
+  }), [hasStartedChat, isSignedIn, user, guestSessionId, ensureGuestSessionId, mode, isWorkspace, saveMessage, sendStreamingQuery]);
 
   // ✨ BUBBLES: Internal quick action handler for PersonalizedGreeting and suggested actions
   const handleInternalQuickAction = async (text: string) => {
@@ -625,7 +639,7 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
       const msg: ChatMessage = {
         id: makeId(),
         role: "assistant",
-        content: data.answer,
+        content: data.answer || "",
       };
       setMessages((prev) => [...prev, msg]);
       return;
@@ -673,7 +687,10 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
         answerLower.includes('your outfit is ready') ||
         answerLower.includes('€0.00 total');  // Outfit builder signature
       if (items.length > 0 && isOutfitResponse) {
-        setGeneratedOutfit(items);
+        // Only open the global outfit modal if we are NOT in the dedicated outfit builder page
+        if (!isWorkspace) {
+          setGeneratedOutfit(items);
+        }
       }
 
 
@@ -689,7 +706,8 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
             thinking_steps: data.thinking_steps,  // Week 4: FIX - Include thinking steps!
             thinking_events: data.thinking_events,  // Phase 1: Enhanced thinking
             tools_used: data.tools_used,  // Phase 1: Tool tracking
-            vto_image_url: data.vto_image_url, // ✨ Phase 3: Virtual Try-On
+            // Sent by the AI core, but not in the shared contract (types/agent.ts) yet
+            vto_image_url: (data as AgentResponse & { vto_image_url?: string }).vto_image_url,
           } as RecommendationsMeta)
           : undefined,
       };
@@ -712,7 +730,7 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
       const aiMsg: ChatMessage = {
         id: makeId(),
         role: "assistant",
-        content: data.answer,
+        content: data.answer || "Suggested items:",
         meta: checkoutMeta,
       };
 
@@ -743,7 +761,7 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
         content: data.answer || "Email confirmation sent!",
         meta: {
           kind: "email_confirmed",
-          orderId: data.emailConfirmation.orderId,
+          orderId: Number(data.emailConfirmation.orderId),
           sentTo: data.emailConfirmation.sentTo,
         },
       };
@@ -754,7 +772,7 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
     const msg: ChatMessage = {
       id: makeId(),
       role: "assistant",
-      content: data.answer,
+      content: data.answer || "",
     };
     setMessages((prev) => [...prev, msg]);
   }
@@ -1240,10 +1258,10 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
   return (
     <div className="flex flex-col h-full bg-white overflow-hidden">
       {/* Messages list - Muted neutral background, hidden scrollbar */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-16 pb-4 space-y-4 bg-neutral-100/80 scrollbar-hide">
+      <div className={`flex-1 min-h-0 overflow-y-auto px-4 pb-4 space-y-4 bg-neutral-100/80 scrollbar-hide ${isWorkspace ? 'pt-4' : 'pt-16'}`}>
 
-        {/* OUTFIT BUILDER MODE: Show only the outfit builder, no chat messages */}
-        {mode === 'outfit_builder' ? (
+        {/* Floating chat, builder mode: show only the outfit builder, no chat messages */}
+        {mode === 'outfit_builder' && !isWorkspace ? (
           <div className="flex flex-col h-full">
             <AgenticOutfitBuilder
               streamEvents={agenticEvents}
@@ -1441,12 +1459,15 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
                             key={order.orderId}
                             className="p-2 rounded-lg bg-neutral-700/50 border border-neutral-600"
                           >
+                            <div className="flex justify-between items-start mb-2">
+                              <span className="text-gray-900 font-medium">Order #{order.orderId}</span>
+                              <span className="text-gray-500 text-xs">
+                                {new Date(order.createdAt || Date.now()).toLocaleDateString()}
+                              </span>
+                            </div>
                             <div className="flex justify-between items-start">
                               <div>
-                                <p className="font-medium">Order #{order.orderId}</p>
-                                <p className="text-xs text-neutral-400">
-                                  {new Date(order.createdAt).toLocaleDateString()}
-                                </p>
+                                {/* Original order ID and date lines removed as they are now in the new div above */}
                               </div>
                               <div className="text-right">
                                 <p className="font-medium">{order.currency}{order.total}</p>
@@ -1561,7 +1582,8 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
               const hasBuildingEvents = agenticEvents.length > 0;
 
               // Logic: show if we have events (actively building) OR if we have valid candidates (finished building)
-              const shouldShow = (hasBuildingEvents || hasValidCandidates) && !questionOptions;
+              // The workspace canvas already shows the finished outfit, so only show progress there
+              const shouldShow = (hasBuildingEvents || hasValidCandidates) && !questionOptions && (!isWorkspace || isStreamingProgress);
 
               return shouldShow && (
                 <div className="px-3 mb-4">
@@ -1642,20 +1664,20 @@ function CoveChatWidgetInner({ mode = 'chat', onThinkingChange, onQuickAction, o
         />
       )}
 
-      {/* Candidate Exploration Panel - Visible in Chat Mode */}
-      <CandidateExplorationPanel
-        isOpen={isCandidatePanelOpen}
-        onClose={() => {
-          setIsCandidatePanelOpen(false);
-          manuallyClosedRef.current = true; // Prevent auto-reopen
-        }}
-        categories={outfitCategories}
-        isBuilding={isStreamingProgress}
-      />
+      {/* Candidate Exploration Panel - hidden in the workspace, where the canvas shows the items */}
+      {!isWorkspace && (
+        <CandidateExplorationPanel
+          isOpen={isCandidatePanelOpen}
+          onClose={() => {
+            setIsCandidatePanelOpen(false);
+            manuallyClosedRef.current = true; // Prevent auto-reopen
+          }}
+          categories={outfitCategories}
+          isBuilding={isStreamingProgress}
+        />
+      )}
     </div>
   );
-}
+});
 
-// Export with forwardRef
-const CoveChatWidget = forwardRef<{ sendQuickMessage: (msg: string, image?: File) => void; clearChat: () => void }, CoveChatWidgetProps>(CoveChatWidgetInner);
 export default CoveChatWidget;

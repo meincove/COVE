@@ -57,12 +57,6 @@ export default function FloatingChatbot() {
     // Widget Ref - MUST be before any conditional returns (Rules of Hooks)
     const chatWidgetRef = useRef<{ sendQuickMessage: (msg: string, image?: File) => void; clearChat: () => void }>(null);
 
-    // Don't render on auth pages - keeps UI clean
-    // State is preserved via localStorage ('cove_chat_should_restore') for return
-    if (pathname?.includes('/sign-in') || pathname?.includes('/sign-up')) {
-        return null;
-    }
-
     // Toggle Open/Close
     const toggleChat = () => {
         const newState = !isOpen;
@@ -104,6 +98,13 @@ export default function FloatingChatbot() {
             }
         }
     }, []);
+
+    // Don't render on auth pages (keeps UI clean) or in the outfit-builder workspace (it has its own chat).
+    // Must stay below every hook: returning earlier crashes client-side navigation to these pages.
+    // State is preserved via localStorage ('cove_chat_should_restore') for return
+    if (pathname?.includes('/sign-in') || pathname?.includes('/sign-up') || pathname?.startsWith('/outfit-builder')) {
+        return null;
+    }
 
     const handleStartChatting = () => {
         // Unconditionally start (handles both authenticated and "Skip for now")
