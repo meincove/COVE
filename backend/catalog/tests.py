@@ -1,3 +1,58 @@
+"""What a stranger may do to the API."""
 from django.test import TestCase
+from django.urls import URLPattern, get_resolver
 
-# Create your tests here.
+from catalog.models import Brand, ProductMasterGroup
+
+# Every view a visitor may write to without signing in. Adding one is a decision, not an accident.
+PUBLIC_WRITES = {
+    "analytics.views.track_batch", "analytics.views.track_interaction",
+    "orders.views.SaveOrderView",  # removed by the order access change
+    "orders.views.SendOrderReceiptView", "payments.views.create_checkout_session",
+    "tools.cart.views.cart_add", "tools.cart.views.cart_remove", "tools.cart.views.cart_update",
+    "tools.cart_views.cart_add", "tools.cart_views.cart_clear", "tools.cart_views.cart_update",
+    "tools.catalog_views.catalog_search", "tools.consent_views.consent_set", "tools.views.ping",
+}
+
+
+def api_views(patterns=None):
+    for p in patterns if patterns is not None else get_resolver().url_patterns:
+        if isinstance(p, URLPattern):
+            view = getattr(p.callback, "cls", None)
+            if view:
+                yield f"{view.__module__}.{view.__name__}", view
+        else:
+            yield from api_views(p.url_patterns)
+
+
+class PublicSurfaceTests(TestCase):
+    def test_only_listed_views_accept_public_writes(self):
+        writable = set()
+        for name, view in api_views():
+            for method in ("post", "put", "patch", "delete"):
+                if hasattr(view, method):
+                    request = type("Request", (), {"method": method.upper(), "user": None})()
+                    if all(p().has_permission(request, view()) for p in view.permission_classes):
+                        writable.add(name)
+        self.assertEqual(writable - PUBLIC_WRITES, set())
+
+    def test_a_stranger_cannot_change_a_price(self):
+        response = self.client.put("/api/brands/b/products/p/", {}, content_type="application/json")
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_public_brand_page_hides_business_details(self):
+        brand = Brand.objects.create(brand_id="b1", brand_name="Acme", slug="acme", is_active=True)
+        body = self.client.get(f"/api/brands/{brand.slug}/").json()
+        self.assertEqual(body["brand_name"], "Acme")
+        self.assertFalse([k for k in body if any(w in k for w in ("stripe", "vat", "tax", "iban", "phone", "contact"))])
+
+    def test_only_active_products_are_public(self):
+        for s in ("active", "draft", "trashed", "archived"):
+            ProductMasterGroup.objects.create(product_id=s, name=s, slug=s, status=s, brand_id="b1", type="tee", tier="basic", base_price=10)
+        listed = [p["slug"] for p in self.client.get("/api/products/").json()["results"]]
+        self.assertEqual(listed, ["active"])
+        self.assertEqual(self.client.get("/api/products/draft/").status_code, 404)
+
+    def test_debug_and_identity_routes_are_gone(self):
+        for path in ("/api/debug/brands/", "/api/debug/products/", "/tools/identity.resolve", "/admin/"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)

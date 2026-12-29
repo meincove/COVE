@@ -1,15 +1,11 @@
 import os
-import json
-import jwt
 import requests
 import logging
 from django.views.decorators.csrf import csrf_exempt
-from django.http import JsonResponse, FileResponse
+from django.http import JsonResponse
 from django.contrib.auth import get_user_model
 from django.conf import settings
-from django.core.mail import EmailMessage
-from django.core.files.storage import default_storage, FileSystemStorage
-from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 
 from django.db import connections
 from django.db.utils import OperationalError
@@ -17,6 +13,8 @@ import uuid
 
 # ✅ NEW: import your AI profile model
 from ai_profiles.models import AiUserProfile
+from rest_framework.exceptions import AuthenticationFailed
+from utils.clerk import verify_clerk_token
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -34,16 +32,10 @@ def sync_user(request):
     session_token = auth_header.split(" ")[1]
 
     try:
-        decoded = jwt.decode(session_token, options={"verify_signature": False})
-        session_id = decoded.get("sid")
-        clerk_user_id = decoded.get("sub")
+        clerk_user_id = verify_clerk_token(session_token)["sub"]
         logger.info(f"Syncing user with Clerk ID: {clerk_user_id}")
-    except Exception as e:
-        logger.warning(f"Error decoding JWT: {e}")
-        return JsonResponse({'error': 'Invalid session token'}, status=400)
-
-    if not session_id or not clerk_user_id:
-        return JsonResponse({'error': 'Invalid session structure'}, status=400)
+    except AuthenticationFailed:
+        return JsonResponse({'error': 'Invalid session token'}, status=401)
 
     try:
         response = requests.get(
@@ -150,84 +142,6 @@ def sync_user(request):
         'image_url': user.image_url,
         'created_user': created,
     })
-
-
-@csrf_exempt
-def send_invoice_email(request):
-    if request.method != 'POST':
-        return JsonResponse({'error': 'Invalid method'}, status=405)
-
-    email = request.POST.get('email')
-    name = request.POST.get('name')
-    # order_id = request.POST.get('order_id')
-    invoice_file = request.FILES.get('invoice')
-
-    if not email or not invoice_file:
-        return JsonResponse({'error': 'Missing email or order_id'}, status=400)
-
-    subject = "🎉 Your Cove Invoice"
-    body = f"""
-Dear {name},
-
-Thank you for your purchase at Cove.
-Please find your invoice attached in PDF format.
-
-Style with pride,  
-— Team Cove
-"""
-
-    email_msg = EmailMessage(
-        subject,
-        body,
-        from_email=os.getenv("EMAIL_HOST_USER"),  # safer than hardcoding
-        to=[email]
-    )
-
-    email_msg.attach(invoice_file.name, invoice_file.read(), 'application/pdf')
-
-    try:
-        email_msg.send(fail_silently=False)
-        return JsonResponse({'status': 'Invoice email sent successfully'})
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
-
-
-@csrf_exempt
-def save_invoice_file(request):
-    if request.method == 'POST':
-        invoice_file = request.FILES.get('invoice')
-        order_id = request.POST.get('order_id')
-
-        if not invoice_file or not order_id:
-            return JsonResponse({'error': 'Missing invoice or order_id'}, status=400)
-
-        save_path = os.path.join(settings.BASE_DIR, 'generated_invoices', f"invoice_{order_id}.pdf")
-        os.makedirs(os.path.dirname(save_path), exist_ok=True)
-
-        with open(save_path, 'wb') as f:
-            for chunk in invoice_file.chunks():
-                f.write(chunk)
-
-        return JsonResponse({'message': 'Invoice saved successfully'})
-    else:
-        return JsonResponse({'error': 'Invalid request'}, status=405)
-
-
-def download_invoice_pdf(request):
-    order_id = request.GET.get("order_id")
-    if not order_id:
-        return JsonResponse({"error": "Missing order_id"}, status=400)
-
-    file_path = f"generated_invoices/invoice_{order_id}.pdf"
-    if not os.path.exists(file_path):
-        return JsonResponse({"error": "Invoice not found"}, status=404)
-
-    return FileResponse(
-        open(file_path, 'rb'),
-        content_type='application/pdf',
-        as_attachment=True,
-        filename=f"invoice_{order_id}.pdf"
-    )
 
 
 def healthz(request):

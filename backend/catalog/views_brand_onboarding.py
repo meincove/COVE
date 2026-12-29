@@ -22,7 +22,6 @@ from catalog.serializers_brand_onboarding import (
     BrandShippingSerializer,
     BrandStripeConnectSerializer,
     BrandIntegrationChoiceSerializer,
-    BrandDetailSerializer,
 )
 
 
@@ -250,23 +249,3 @@ class BrandIntegrationChoiceView(APIView):
             })
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
-class BrandDetailView(APIView):
-    """
-    GET /api/brands/{brand_id}/
-    
-    Retrieve full brand details
-    """
-    
-    def get(self, request, brand_id):
-        try:
-            brand = Brand.objects.get(brand_id=brand_id)
-        except Brand.DoesNotExist:
-            return Response(
-                {'error': 'Brand not found'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
-        serializer = BrandDetailSerializer(brand)
-        return Response(serializer.data)

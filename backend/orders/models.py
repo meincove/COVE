@@ -148,6 +148,11 @@ class CheckoutCart(models.Model):
             models.Index(fields=["variant_id", "size"]),
             models.Index(fields=["created_at"]),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["checkout_session_id", "variant_id", "size"], name="one_reservation_per_session_line"
+            ),
+        ]
 
     def __str__(self):
         who = self.first_name or "Guest"

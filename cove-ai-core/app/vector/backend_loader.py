@@ -1,154 +1,106 @@
 """
-Backend API Data Loader for AI Core
+Turns catalogue products into search-index rows (embedding text + metadata).
 
-Fetches product data from local JSON export file.
+The catalogue file is flat: one record per colour variant.
 """
 
 import asyncio
-import logging
 import json
-import os
-from typing import List, Dict, Any
+import logging
+from pathlib import Path
+from typing import Any, Dict, List
+
+from app.core.config_loader import get_outfit_config
 
 log = logging.getLogger("cove.vector.backend_loader")
 
+# Kept inside the service so it is present in the Docker image.
+CATALOG_PATH = Path(__file__).resolve().parents[2] / "data" / "productVariantsFlat_final.json"
 
-async def fetch_all_products(
-    base_url: str = None,
-    page_size: int = 500,
-    max_pages: int = 50
-) -> List[Dict[str, Any]]:
-    """Fetch all products from exported JSON file."""
-    # ✨ PHASE 6: Use FULL catalog (4.9MB with Pexels images)
-    # Path relative to project root or absolute
-    json_path = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))),
-        "backend/data/productVariantsFlat.json"  # Full 4.9MB catalog!
-    )
-    
-    if not os.path.exists(json_path):
-        log.error(f"Export file not found: {json_path}")
-        raise FileNotFoundError(f"Export file {json_path} not found. Run 'python manage.py export_products_json' in backend first.")
-        
-    log.info(f"Loading products from {json_path}...")
-    
-    # Run in thread pool for file I/O
-    return await asyncio.to_thread(_load_json, json_path)
+# Slots the outfit builder searches for that outfit_config.json files under "tops" or omits.
+_OUTFIT_SLOTS = {
+    "jacket": "outerwear", "coat": "outerwear", "blazer": "outerwear", "vest": "outerwear",
+    "dress": "dress", "accessories": "accessories",
+}
 
 
-def _load_json(path):
-    with open(path, 'r') as f:
-        data = json.load(f)
-    log.info(f"Loaded {len(data)} products from JSON")
-    return data
+async def fetch_all_products() -> List[Dict[str, Any]]:
+    """Load every product variant from the catalogue file."""
+    text = await asyncio.to_thread(CATALOG_PATH.read_text, encoding="utf-8")
+    products = json.loads(text)
+    log.info("Loaded %d products from %s", len(products), CATALOG_PATH.name)
+    return products
 
 
 def transform_for_embedding(product: Dict[str, Any]) -> str:
     """
-    Transform backend product into text for embedding generation.
-    Includes brand context for brand-aware embeddings.
+    Text used for both the embedding and keyword search.
+
+    A missing field is left out. Writing a default such as "cotton" would state
+    something false about the product in the one place search looks.
     """
-    brand_id = product.get("brand_id", "Unknown")
-    name = product.get("name", "")
-    tier = product.get("tier", "")
-    product_type = product.get("type", "")
-    gender = product.get("gender", "")
-    description = product.get("description", "")
-    
-    # Extract colors from color variants
-    colors = []
-    # API serializer typically returns 'color_variants' or 'colors'
-    variants = product.get("color_variants") or product.get("colors") or []
-    for v in variants:
-        c_name = v.get("color_name") or v.get("colorName")
-        if c_name:
-            colors.append(c_name)
-    
-    # Get material
-    material = "cotton"
-    if variants:
-        first = variants[0]
-        if "material" in first:
-            material = first["material"]
-        elif "material" in product:
-             material = product["material"]
-    
-    embedding_text = f"""[{brand_id}] {name}
-{tier} tier {product_type} for {gender}
-Brand: {brand_id}
-Material: {material}
-{description}
-Available colors: {', '.join(colors) if colors else 'multiple colors'}
-"""
-    return embedding_text.strip()
+    kind = " ".join(filter(None, [product.get("tier"), product.get("type")]))
+    if product.get("gender"):
+        kind += f" for {product['gender']}"
+    lines = [product.get("name"), kind]
+    for label, key in (("Brand", "brandId"), ("Material", "material"), ("Colour", "colorName")):
+        if product.get(key):
+            lines.append(f"{label}: {product[key]}")
+    lines.append(product.get("description"))
+    return "\n".join(line for line in lines if line)
+
+
+def _outfit_category(product_type: str | None) -> str | None:
+    kind = (product_type or "").lower().strip()
+    return _OUTFIT_SLOTS.get(kind) or get_outfit_config()["category_mappings"].get(kind)
 
 
 def get_product_metadata(product: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Extract metadata for vector store.
-    Supports both flat JSON (productVariantsFlat) and nested API response.
+    Metadata stored with each row. Search filters, the outfit builder and the answer
+    verifier read it directly, some by snake_case and some by camelCase name, so both
+    are written.
     """
-    variants = product.get("color_variants") or product.get("colors") or []
-    
-    first_color = None
-    # ✨ PHASE 6: Support flat JSON structure
-    variant_id = product.get("variantId") or product.get("variant_id")
-    
-    if variants:
-        first_color = variants[0]
-        if not variant_id:
-            variant_id = first_color.get("variant_id") or first_color.get("variantId")
-    
-    # ✨ PHASE 6: Extract slug from flat JSON
-    slug = product.get("slug") or product.get("groupSlug")
-    
-    # ✨ PHASE 6: Extract price (critical for outfit builder)
-    price = product.get("price") or product.get("base_price") or 0
-    
-    # ✨ PHASE 6: Extract color from flat JSON
-    color = product.get("colorName") or product.get("color_name")
-    if not color and first_color:
-        color = first_color.get("color_name") or first_color.get("colorName")
-    
-    # ✨ PHASE 6: Extract material from flat JSON
-    material = product.get("material")
-    if not material and first_color:
-        material = first_color.get("material")
-    
-    metadata = {
-        "product_id": product.get("product_id") or product.get("groupId"),
+    # Must equal the slug backend/catalog load_catalog creates, or product links 404.
+    # The catalogue's own groupSlug is not unique and the backend does not store it.
+    group_id = product.get("groupId")
+    slug = group_id.lower().replace("_", "-") if group_id else None
+    style = product.get("style") or {}
+    images = product.get("images") or []
+    variant_id = product.get("variantId")
+    color = product.get("colorName")
+    image = images[0] if images else None
+
+    return {
+        "product_id": group_id,
         "variant_id": variant_id,
+        "variantId": variant_id,
         "slug": slug,
+        "groupSlug": slug,
+        "url": f"/product/{slug}" if slug else None,
         "name": product.get("name"),
-        "brand_id": product.get("brand_id") or product.get("brandId") or "COVE",
+        "brand": product.get("brandId"),
+        "brand_id": product.get("brandId"),
         "tier": product.get("tier"),
         "type": product.get("type"),
+        "outfit_category": _outfit_category(product.get("type")),
         "gender": product.get("gender"),
         "description": product.get("description"),
-        "url": f"/product/{slug}" if slug else None,
-        "price": price,  # ✨ CRITICAL for outfit builder
+        "price": product.get("price"),
         "color": color,
-        "material": material,
-        # Add outfit builder fields
-        "style_tags": product.get("style_tags") or product.get("style", {}).get("styleTags", []),
-        "formality_score": product.get("formality_score"),
-        "versatility": product.get("versatility"),
-        "season": product.get("season", []),
-        "use_cases": product.get("use_cases") or product.get("style", {}).get("useCases", []),
+        "colorName": color,
+        "colors": [{"colorName": color, "hex": product.get("hex"), "variantId": variant_id}] if color else [],
+        "material": product.get("material"),
+        "fit": product.get("fit"),
+        "sizes": product.get("sizes") or {},
+        "image": image,
+        "imageUrl": image,
+        "images": images,
+        "fabric": product.get("fabric"),
+        "care": product.get("care"),
+        "style": style,
+        "style_tags": style.get("styleTags", []),
+        "use_cases": style.get("useCases", []),
+        "styleNotes": product.get("styleNotes"),
+        "fitNotes": product.get("fitNotes"),
     }
-    
-    # ✨ PHASE 6: Extract images (flat JSON has them at product level)
-    images = product.get("images") or []
-    if not images and first_color:
-        images = first_color.get("images", [])
-    
-    if images:
-        if isinstance(images, list) and len(images) > 0:
-            first_img = images[0]
-            if isinstance(first_img, dict):
-                metadata["image"] = first_img.get("image_name") or first_img.get("url")
-            else:
-                metadata["image"] = first_img  # String URL directly
-    
-    return metadata
-

@@ -1,0 +1,67 @@
+# Decision log
+
+Why things are the way they are. Newest day first. Numbers were measured, and the method is given.
+
+## 29 December 2026: who may see an order
+
+### Identity comes from a signed token, never from the request
+- **Found:** anyone could read a shopper's orders and address by sending their email or user ID. An unknown email on `/tools/orders.list` returned every order in the shop. The assistant had the same hole, because it passed on whatever user ID the browser sent.
+- **Decision:** Django verifies the Clerk token's signature and takes the user from it. The assistant forwards the shopper's token and does not decide who they are. The check is in one function, `_orders_visible_to`.
+- **Guests:** the payment reference opens that one order. It is long and random, so it works like a receipt number that cannot be guessed.
+
+- **Checkout too:** starting a checkout for an account needs that account's token. Before, a claimed user ID could open someone's saved cart or put orders in their history.
+
+### Never let the browser set a price
+- **Found in review:** shipping used the country and weight the browser sent, so a shopper could pay the German rate for a parcel to Brazil. The checkout button always sent a weight of 0.
+- **Decision:** Stripe only offers countries in the zone that was priced, and weight is counted at 400 g per item until the catalogue stores real weights.
+
+### Let the database enforce "reserve once"
+- **Found in review:** two simultaneous requests with one idempotency key reserved the stock twice, and the paid order listed every item twice. The cache that should prevent this is separate in each server process.
+- **Decision:** a unique constraint on session, variant and size. It holds however many processes run.
+
+### Remove the old payment endpoints instead of securing them
+- **Found:** `save-order` let anyone add items to a checkout before it was paid. `create-payment-intent` charged whatever amount the browser sent. `send-invoice-email` sent any attachment to anyone from the shop's address.
+- **Decision:** delete them. Hosted Stripe Checkout had already replaced the only page that used them, and nothing links to that page. Code that does not exist cannot be attacked.
+
+## 28 December 2026: getting the core flow to run from an empty database
+
+### Charge for the whole cart
+- **Found:** `create_checkout_session` reserved stock inside a loop but built Stripe's line items after it, so only the last item was charged. In the test, a €180 cart of three items was charged €80. Present since stock reservation was added (`ae99817`, 7 December 2025).
+- **Decision:** one helper, `_reserve_items`, builds the charge, the stock reservation and the order snapshot from the same loop, so they cannot disagree.
+
+### Restore the lost webhook logic
+- **Found:** commit `e0bf7ca` (17 January 2026) replaced most of the Stripe webhook with comments such as `# ... (rest of logic) ...`. Paid orders got no items, address, tax or receipt, and refunds were ignored.
+- **Decision:** recover the behaviour from git history but rewrite it as `payments/fulfilment.py`. A plain revert would have been wrong: stock is now reserved at checkout, and the old webhook would have subtracted it again.
+- **Lesson:** nothing failed when 400 lines disappeared, because `payments/tests.py` was empty. It now has 26 tests; 17 of the first 19 fail on the old code.
+
+### Reserve stock at checkout, and always give it back
+- **Alternatives:** subtract stock only after payment. Simpler, but two shoppers can pay for the last item.
+- **Decision:** reserve at checkout and return the stock if Stripe fails, the session expires or a delayed payment is declined. Sessions expire after 31 minutes (Stripe's minimum is 30).
+- **Trade-off:** an abandoned checkout holds stock for up to 31 minutes, and the webhook endpoint must subscribe to the expiry event.
+
+### Let Stripe retry
+- **Found:** an event was recorded as "seen" before it was processed, so if processing failed, the retry was dropped as a duplicate and the order was lost. Events older than 5 minutes were also refused, which rejects genuine retries, for example after a host cold start.
+- **Decision:** record the event in the same transaction as its effects, and return 500 on failure. The 5-minute event-age check is gone. Replay protection stays, because Stripe signs each delivery attempt with a new timestamp and the library rejects old signatures.
+
+### Index what the product actually is
+- **Found:** the text embedded for search read the wrong field names and fell back to defaults. All 1,933 products were indexed as brand "Unknown" and material "cotton", with no colour; 832 have cotton in their material. The true values did appear in the description, so the text contradicted itself rather than lacking the facts.
+- **Also found:** the index had no sizes or brand, so the verifier's size check had nothing to compare with and brand filters matched nothing.
+- **Decision:** read the catalogue's real fields and leave a missing fact out instead of guessing. The effect on search quality is not measured yet; the benchmark on 30 December will do that.
+
+### One slug per product
+- **Found:** the assistant linked to the catalogue's `groupSlug`, while Django serves a slug made from the product ID, so product links returned 404.
+- **Decision:** the index uses Django's rule. `groupSlug` could not be the shared key: 1,933 products have only 1,927 distinct values.
+
+### No approximate vector index yet
+- **Found:** the existing index was built for L2 distance while every query uses cosine, so Postgres could never use it.
+- **Decision:** drop it and scan exactly. A filtered query over 1,933 products took 15 ms locally. An approximate index combined with filters can miss matches.
+- **Revisit:** when the scan is visible in response times.
+
+### Declare every dependency
+- **Found:** the AI core could not start from a clean install, because `replicate` and `Pillow` were never listed. `scipy` and `rapidfuzz` were missing too, which switched features off silently.
+- **Decision:** list them, and check by installing into an empty environment.
+
+## Known and not fixed yet
+- Collaborative filtering imports the Django project from inside the AI core, which cannot work once the two are deployed separately.
+- A shopper can have several carts, checkout picks one arbitrarily, and carts are not emptied after payment.
+- The catalogue has no shoes, but the outfit builder looks for tops, bottoms and shoes.

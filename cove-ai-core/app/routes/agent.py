@@ -2317,7 +2317,10 @@ async def _agent_query_impl(
             else:
                 return AgentOut(
                     kind="answer",
-                    answer="No orders found to resend confirmation for.",
+                    answer=(
+                        f"Sorry, {order_result['error']}" if order_result.get("error")
+                        else "No orders found to resend confirmation for."
+                    ),
                     citations=[],
                     items=[],
                     debug_plan=debug_plan,

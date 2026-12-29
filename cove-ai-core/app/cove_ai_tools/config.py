@@ -17,7 +17,7 @@ class ToolsConfig:
     # API Endpoints
     PAYMENTS_CHECKOUT_URL: str = f"{DJANGO_BASE_URL}/api/payments/create-checkout-session/"
     ORDERS_MINE_URL: str = f"{DJANGO_BASE_URL}/api/orders/mine/"
-    ORDERS_SEND_RECEIPT_URL: str = f"{DJANGO_BASE_URL}/api/orders/send-receipt/"
+    ORDERS_SEND_RECEIPT_URL: str = f"{DJANGO_BASE_URL}/api/send-receipt/"
     
     # Timeouts (in seconds)
     HTTP_TIMEOUT: int = int(os.getenv("AI_TOOLS_HTTP_TIMEOUT", "30"))

@@ -37,6 +37,9 @@ export type StreamState = {
     vto_image_url: string | null;
 };
 
+// The AI core sends nothing while a try-on image renders, so allow for a slow one.
+const STREAM_IDLE_TIMEOUT_MS = 120_000;
+
 export function useAgentStream() {
     const [state, setState] = useState<StreamState>({
         thinkingSteps: [],
@@ -52,6 +55,7 @@ export function useAgentStream() {
         thinking_events: null,
         tools_used: null,
         agenticEvents: [],  // ✨ PHASE 6: Live exploration
+
         questionOptions: null,  // Interactive question options
         vto_image_url: null,
     });
@@ -94,6 +98,9 @@ export function useAgentStream() {
             vto_image_url: null,
         });
 
+        // Safety timeout to prevent infinite "thinking" state
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
         try {
             const response = await fetch('/api/agent-dev/query-stream', {
                 method: 'POST',
@@ -119,9 +126,26 @@ export function useAgentStream() {
             const decoder = new TextDecoder();
             let buffer = '';
 
+            const resetTimeout = () => {
+                clearTimeout(timeoutId);
+                timeoutId = setTimeout(() => {
+                    console.warn('[useAgentStream] Stream timed out - no data received');
+                    abortController.abort(); // Only this request, never a newer one
+                    setState(prev => ({
+                        ...prev,
+                        isStreaming: false,
+                        error: 'Response timed out. Please try again.',
+                    }));
+                }, STREAM_IDLE_TIMEOUT_MS);
+            };
+
+            resetTimeout(); // Start timeout
+
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
+
+                resetTimeout(); // Reset on data received
 
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n\n');
@@ -164,6 +188,8 @@ export function useAgentStream() {
                 isStreaming: false,
                 error: error.message || 'Something went wrong',
             }));
+        } finally {
+            clearTimeout(timeoutId);
         }
     }, []);
 

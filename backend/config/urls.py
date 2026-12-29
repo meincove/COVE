@@ -16,7 +16,6 @@ from catalog.views_brand_onboarding import (
     BrandShippingView,
     BrandStripeConnectView,
     BrandIntegrationChoiceView,
-    BrandDetailView,
 )
 
 # Product Management Views
@@ -32,14 +31,12 @@ ADMIN_URL = os.getenv("ADMIN_URL", "super-admin/")
 
 urlpatterns = [
     path(ADMIN_URL, admin.site.urls),  # /super-admin/ (from env)
-    path("admin/", admin.site.urls),    # Standard /admin/ path
     # health/readiness
     path("healthz/", healthz),
     path("readiness/", api_views.readiness),
 
     # Brand Onboarding API
     path("api/brands/register/", BrandRegistrationView.as_view(), name='brand-register'),
-    path("api/brands/<str:brand_id>/", BrandDetailView.as_view(), name='brand-detail'),
     path("api/brands/<str:brand_id>/business-info/", BrandBusinessInfoView.as_view(), name='brand-business-info'),
    path("api/brands/<str:brand_id>/shipping/", BrandShippingView.as_view(), name='brand-shipping'),
     path("api/brands/<str:brand_id>/stripe-connect/", BrandStripeConnectView.as_view(), name='brand-stripe'),
@@ -65,7 +62,6 @@ urlpatterns = [
     # tools gateway
     path("tools/", include("tools.urls")),
     path("tools/", include("tools.cart.urls")),
-    path("tools/", include("tools.orders.urls")),  
     
     path("ai_profiles/", include("ai_profiles.urls"))
 ]

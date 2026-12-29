@@ -14,7 +14,7 @@ export default async function PaymentResult({
   // Upgrade when the backend has an endpoint for a session's payment status.
   return (
     <main className="min-h-screen flex items-center justify-center bg-white text-black p-6">
-      <ClearCart />
+      <ClearCart sessionId={session_id} />
       <div className="max-w-lg w-full text-center">
         <h1 className="text-2xl font-bold">Thank you for your order</h1>
         <p className="mt-2 text-gray-700">
