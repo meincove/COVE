@@ -11,16 +11,13 @@ export type Product = {
 };
 export type ClosetItem = { product: Product; color?: Product["colors"][number]; size: string };
 
-/** Django builds a product's slug from its ID: PG_TEE_COVE_1 -> pg-tee-cove-1 */
-export const slugFromProductId = (id: string) => id.toLowerCase().replaceAll("_", "-");
-
 /** What the shopper owns: each colour and size bought in a paid order, once. */
 export function closetFrom(orders: Order[], products: Record<string, Product>): ClosetItem[] {
   const owned = new Map<string, ClosetItem>();
   for (const order of orders) {
     if (order.status !== "PAID") continue;
     for (const it of order.items) {
-      const product = products[slugFromProductId(it.product_id)];
+      const product = it.slug && products[it.slug];
       if (!product) continue; // no longer sold
       const color = product.colors.find((c) => c.variantId === it.variant_id);
       owned.set(`${it.variant_id}-${it.size}`, { product, color, size: it.size });

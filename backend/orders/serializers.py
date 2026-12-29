@@ -1,19 +1,32 @@
 from rest_framework import serializers
+from catalog.models import ProductMasterGroup
 from .models import Order, OrderItem
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    slug = serializers.SerializerMethodField()
+
     class Meta:
         model = OrderItem
         fields = (
             "id",
             "product_id",
+            "slug",
             "variant_id",
             "size",
             "color",
             "quantity",
             "price",
             "user_email",
+        )
+
+    # shortcut: one query per item, move to one lookup per response if histories get long
+    def get_slug(self, item) -> str | None:
+        """The product's page, or None when it is no longer sold."""
+        return (
+            ProductMasterGroup.objects.filter(product_id=item.product_id, status="active")
+            .values_list("slug", flat=True)
+            .first()
         )
 
 

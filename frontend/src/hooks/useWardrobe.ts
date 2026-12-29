@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { closetFrom, slugFromProductId, type Product } from "@/lib/wardrobe";
+import { closetFrom, type Product } from "@/lib/wardrobe";
 import { useWardrobeStore } from "@/store/wardrobeStore";
 import type { Order } from "@/types/orders";
 import { getJson } from "@/utils/api";
@@ -32,7 +32,7 @@ export function useWardrobe() {
   }, [isSignedIn, load]);
 
   const missing = useMemo(() => {
-    const bought = (orders ?? []).flatMap((o) => o.items.map((i) => slugFromProductId(i.product_id)));
+    const bought = (orders ?? []).flatMap((o) => o.items.flatMap((i) => i.slug ?? []));
     return [...new Set([...bought, ...wishlist, ...outfits.flatMap((o) => o.slugs)])].filter((s) => !(s in products));
   }, [orders, wishlist, outfits, products]);
 

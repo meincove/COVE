@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 
-from catalog.models import Cart
+from catalog.models import Brand, Cart, ProductMasterGroup
 from orders.models import Order
 from utils import clerk
 
@@ -57,6 +57,16 @@ class OrderAccessTests(SignedInTestCase):
     def test_signed_in_shopper_sees_only_their_orders(self):
         response = self.mine(token())
         self.assertEqual([o["id"] for o in response.json()], [self.ada.id])
+
+    def test_items_link_to_products_still_sold(self):
+        Brand.objects.create(brand_id="b1", brand_name="Ada", slug="ada")
+        for pid, status in (("PG_1", "active"), ("PG_2", "draft")):
+            ProductMasterGroup.objects.create(product_id=pid, name=pid, slug=f"ada-tee-{pid[-1]}", status=status,
+                                              brand_id="b1", type="tee", tier="basic", base_price=10)
+        for pid in ("PG_1", "PG_2", "PG_GONE"):
+            self.ada.items.create(product_id=pid, variant_id="V", size="M", color="red", quantity=1, price=10)
+        items = self.mine(token()).json()[0]["items"]
+        self.assertEqual({i["product_id"]: i["slug"] for i in items}, {"PG_1": "ada-tee-1", "PG_2": None, "PG_GONE": None})
 
     def test_claiming_to_be_someone_else_changes_nothing(self):
         response = self.mine(token(), clerkUserId="user_bob", email="user_bob@example.com")

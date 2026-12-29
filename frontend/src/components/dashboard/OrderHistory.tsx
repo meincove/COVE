@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { Package, CheckCircle, Clock, type LucideIcon } from "lucide-react";
 import type { Wardrobe } from "@/hooks/useWardrobe";
-import { slugFromProductId } from "@/lib/wardrobe";
 import { formatCurrency, formatOrderDate, parsePrice } from "@/utils/money";
 
 const statusConfig: Record<string, { label: string; icon: LucideIcon; color: string }> = {
@@ -51,8 +50,7 @@ export default function OrderHistory({ orders, products }: Pick<Wardrobe, "order
                         {/* Items */}
                         <div className="border-t border-gray-100 pt-4 space-y-3">
                             {order.items.map((item) => {
-                                const slug = slugFromProductId(item.product_id);
-                                const product = products[slug];
+                                const product = item.slug ? products[item.slug] : undefined;
                                 const image = product?.colors.find(c => c.variantId === item.variant_id)?.images[0];
                                 return (
                                     <div key={item.id} className="flex items-center gap-4">
@@ -61,7 +59,7 @@ export default function OrderHistory({ orders, products }: Pick<Wardrobe, "order
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             {product
-                                                ? <Link href={`/product/${slug}`} className="font-medium text-gray-900 hover:underline">{product.name}</Link>
+                                                ? <Link href={`/product/${product.slug}`} className="font-medium text-gray-900 hover:underline">{product.name}</Link>
                                                 : <p className="font-medium text-gray-900">{item.product_id}</p>}
                                             <p className="text-sm text-gray-500">Size {item.size} · Qty {item.quantity}</p>
                                         </div>
