@@ -245,7 +245,7 @@ const ChatInterface: React.FC = () => {
                             </div>
                         </form>
                         <div className="py-2 text-center bg-gray-50 border-t border-gray-100 rounded-b-none">
-                            <span className="text-[10px] text-gray-400">Powered by <span className="text-gray-600 font-medium">🫧 CoveAI</span></span>
+                            <span className="text-[10px] text-gray-500">You&apos;re chatting with an AI. Powered by <span className="text-gray-600 font-medium">🫧 CoveAI</span></span>
                         </div>
                     </motion.div>
                 )}

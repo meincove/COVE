@@ -250,7 +250,8 @@ const VTOModal: React.FC<VTOModalProps> = ({ isOpen, onClose, productImage, prod
                                 className="flex flex-col items-center h-full w-full"
                             >
                                 <div className="relative h-full w-full max-h-[400px] flex items-center justify-center">
-                                    <img src={generatedImage} alt="Result" className="h-full object-contain rounded-lg shadow-lg" />
+                                    <img src={generatedImage} alt="AI-generated virtual try-on" className="h-full object-contain rounded-lg shadow-lg" />
+                                    <span className="absolute top-3 left-3 px-2 py-1 rounded bg-black/60 text-[10px] text-white font-bold uppercase tracking-wider">AI-generated</span>
                                     <div className="absolute top-4 right-4 bg-green-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-md flex items-center gap-1">
                                         <Check className="w-3 h-3" /> Ready
                                     </div>
