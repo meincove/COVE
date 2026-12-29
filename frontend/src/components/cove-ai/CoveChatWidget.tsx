@@ -914,6 +914,7 @@ const CoveChatWidget = forwardRef<{
 
         // Replace, not merge: the store still holds every item the agents looked at on the way
         useOutfitStore.setState({
+          anchoredItem: null,
           categories: Object.fromEntries(Object.entries(grouped).map(([cat, candidates]) =>
             [cat, { status: "found" as const, candidates, totalFound: candidates.length }]))
         });
