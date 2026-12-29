@@ -42,13 +42,16 @@ export default function CatalogTierSection({
   const activeFit = filtersForTier.fit ?? null
   const activeMaterial = filtersForTier.material ?? null
 
-  const [isFilterOpen, setIsFilterOpen] = useState(true)
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
 
   const { ref: inViewRef, inView } = useInView({
     threshold: 0.55,
     triggerOnce: false,
   })
+
+  // On a phone the panel covers the products, so it opens only when asked
+  useEffect(() => setIsFilterOpen(window.matchMedia('(min-width: 768px)').matches), [])
 
   useEffect(() => {
     if (inView && onInView) onInView(tierKey)
@@ -140,7 +143,7 @@ export default function CatalogTierSection({
       </div>
 
       {/* STICKY BOTTOM FILTER CONTROLS (per tier) */}
-      <div className="w-full sticky bottom-6 z-20 flex justify-center pointer-events-none">
+      <div className="w-full sticky bottom-6 z-20 flex px-6 sm:justify-center pointer-events-none">
         <div
           className="
             flex gap-3
@@ -168,7 +171,7 @@ export default function CatalogTierSection({
             type="button"
             onClick={() => setIsAdvancedOpen((prev) => !prev)}
             className="
-              text-xs px-4 py-1.5 rounded-full
+              hidden sm:block text-xs px-4 py-1.5 rounded-full
               border border-slate-500/60
               bg-white/80 text-slate-900
               hover:border-slate-900 transition
