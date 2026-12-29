@@ -1,10 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import LshapedNavbar, { FilterGroup } from "@/components/shopping/LShapedNavbar"
 import HeroScanner from "@/components/shopping/HeroScanner"
 import { UiProduct, resolveImgPath, FALLBACK_IMG } from "@/lib/catalog/shared"
-import { useBrowseModal } from "@/hooks/useBrowseModal"
 import { uiProductToCatalogCard } from "@/lib/catalog/adapter"
 import CarouselStage from "@/components/Catalog/CarouselStage"
 import CategoryBanner from "@/components/shopping/CategoryBanner"
@@ -33,13 +32,14 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8001"
 const TYPE_SECTIONS = [
     { type: "jacket", title: "Jacket" },
     { type: "hoodie", title: "Hoodie" },
-    { type: "shirt", title: "Shirt" },
+    { type: "sweatshirt", title: "Sweatshirt" },
+    { type: "sweater", title: "Sweater" },
     { type: "tee", title: "Tee" },
     { type: "pants", title: "Pants" },
+    { type: "shorts", title: "Shorts" },
+    { type: "skirt", title: "Skirt" },
     { type: "dress", title: "Dress" },
-    { type: "shoes", title: "Shoes" },
     { type: "accessories", title: "Accessories" },
-    { type: "other", title: "Other" },
 ] as const
 
 function num(v: unknown, fallback = 0) {
@@ -83,8 +83,19 @@ function uniq(arr: string[]) {
     return Array.from(new Set(arr)).filter(Boolean)
 }
 
+// Shuffled once on arrival, so every brand gets a turn and the cards then stay put
+async function fetchPage(page: number): Promise<{ products: UiProduct[]; pages: number }> {
+    const size = 500 // the most the API returns at once
+    const res = await fetch(`${API_BASE}/api/products/?page=${page}&page_size=${size}`, { cache: "no-store", signal: AbortSignal.timeout(90_000) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const json: { count: number; results: ApiProduct[] } = await res.json()
+    return {
+        products: json.results.map(mapApi).map((p) => ({ p, k: Math.random() })).sort((a, b) => a.k - b.k).map(({ p }) => p),
+        pages: Math.ceil(json.count / size),
+    }
+}
+
 export default function ShoppingPageClient() {
-    const { open, type, openBrowse, closeBrowse } = useBrowseModal()
 
     const [searchValue, setSearchValue] = useState("")
     const [status, setStatus] = useState<LoadStatus>("loading")
@@ -98,26 +109,15 @@ export default function ShoppingPageClient() {
         let cancelled = false
             ; (async () => {
                 try {
-                    const res = await fetch(`${API_BASE}/api/products/?page=1&page_size=10000`, { cache: "no-store", signal: AbortSignal.timeout(90_000) })
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-                    const json = await res.json()
-                    // Handle pagination or array
-                    const items: ApiProduct[] = Array.isArray(json) ? json : (json.results || [])
-
-                    // Safe mapping
-                    const mapped: UiProduct[] = []
-                    items.forEach((p, idx) => {
-                        try {
-                            mapped.push(mapApi(p))
-                        } catch (err) {
-                            console.error(`[ShoppingPageClient] Failed to map product index ${idx}:`, err)
-                        }
-                    })
-
-                    if (!cancelled) { setAllProducts(mapped); setStatus("ready") }
+                    const first = await fetchPage(1)
+                    if (cancelled) return
+                    setAllProducts(first.products)
+                    setStatus("ready")
+                    const rest = await Promise.all(Array.from({ length: first.pages - 1 }, (_, i) => fetchPage(i + 2)))
+                    if (!cancelled) setAllProducts([...first.products, ...rest.flatMap((r) => r.products)])
                 } catch (error) {
                     console.error('[ShoppingPageClient] Fetch error:', error)
-                    if (!cancelled) setStatus("error")
+                    if (!cancelled) setStatus("error") // shown only while there are no products at all
                 }
             })()
         return () => {
@@ -150,7 +150,7 @@ export default function ShoppingPageClient() {
 
     const onResetAll = () => setActiveFilters({})
 
-    const passesFilters = (p: UiProduct) => {
+    const passesFilters = useCallback((p: UiProduct) => {
         const typeSel = new Set(activeFilters["Type"] ?? [])
         const tierSel = new Set(activeFilters["Tier"] ?? [])
         const fitSel = new Set(activeFilters["Fit"] ?? [])
@@ -168,7 +168,7 @@ export default function ShoppingPageClient() {
         }
 
         return true
-    }
+    }, [activeFilters, searchValue])
 
     // Prepare sections with stats
     // We compute the FULL list of products for each section to get accurate brand counts
@@ -192,14 +192,8 @@ export default function ShoppingPageClient() {
                 brandCount
             }
         })
-    }, [allProducts, activeFilters, searchValue]) // Re-calc if products or filters change
+    }, [allProducts, passesFilters]) // Re-calc if products or filters change
 
-    const modalItems = useMemo(() => {
-        if (!type) return []
-        return allProducts
-            .filter(passesFilters)
-            .filter((p) => (p.type ?? "").toLowerCase().includes(type))
-    }, [type, allProducts, activeFilters, searchValue])
 
     // Hero options for pill (from data, fall back to TYPE_SECTIONS)
     const heroTypes = useMemo(() => {
@@ -213,7 +207,7 @@ export default function ShoppingPageClient() {
         const base = allProducts.filter(passesFilters)
         if (heroType === "curated") return base
         return base.filter((p) => (p.type ?? "").toLowerCase().includes(heroType.toLowerCase()))
-    }, [allProducts, activeFilters, searchValue, heroType])
+    }, [allProducts, passesFilters, heroType])
 
     const bestSellers = useMemo(() => {
         const top = allProducts.filter(p => p.badge === "NEW").slice(0, 15)
@@ -249,10 +243,9 @@ export default function ShoppingPageClient() {
                     if (displayProducts.length === 0) return null
 
                     // Shuffle products for fair visibility
-                    const shuffled = [...displayProducts].sort(() => Math.random() - 0.5)
 
                     // Slice for carousel - Increased to 30
-                    const carouselItems = shuffled.slice(0, 30)
+                    const carouselItems = displayProducts.slice(0, 30)
                     const cards = carouselItems.map(uiProductToCatalogCard)
                     const bannerImg = carouselItems[0]?.imageSrc || FALLBACK_IMG
 

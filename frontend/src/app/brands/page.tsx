@@ -75,7 +75,7 @@ export default function BrandsPage() {
                             <div
                                 className="relative overflow-hidden rounded-2xl p-8 h-64 flex flex-col justify-between transition-transform duration-300 group-hover:scale-105"
                                 style={{
-                                    background: `linear-gradient(135deg, ${brand.theme_colors?.primary || '#333'}20, ${brand.theme_colors?.accent || '#666'}30)`
+                                    background: `linear-gradient(135deg, ${brand.theme_colors?.primary || '#888888'}40, ${brand.theme_colors?.accent || '#666666'}30)`
                                 }}
                             >
                                 {/* Brand Name */}
@@ -87,7 +87,7 @@ export default function BrandsPage() {
                                 </div>
 
                                 {/* Color Indicators */}
-                                <div className="flex gap-3">
+                                {brand.theme_colors && <div className="flex gap-3">
                                     <div
                                         className="w-8 h-8 rounded-full border-2 border-white/30"
                                         style={{ backgroundColor: brand.theme_colors?.primary || '#333' }}
@@ -100,7 +100,7 @@ export default function BrandsPage() {
                                         className="w-8 h-8 rounded-full border-2 border-white/30"
                                         style={{ backgroundColor: brand.theme_colors?.accent || '#999' }}
                                     />
-                                </div>
+                                </div>}
 
                                 {/* Hover Arrow */}
                                 <div className="absolute top-8 right-8 opacity-0 group-hover:opacity-100 transition-opacity">

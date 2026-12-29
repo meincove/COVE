@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useAuth, useUser } from "@clerk/nextjs";
-import { createCheckoutSession } from "@/lib/api/payments";
+import { CheckoutProblem, createCheckoutSession } from "@/lib/api/payments";
 import { useCartStore } from "@/store/cartStore";
 import { getOrCreateGuestId } from "@/utils/guest";
 import { RegionCountryPicker, RegionCountryValue } from "@/components/checkout/RegionCountryPicker";
@@ -47,8 +47,10 @@ export function CheckoutButton({ className }: { className?: string }) {
       const { id, url } = await createCheckoutSession(payload, { token: await getToken() });
       sessionStorage.setItem("checkout_session", id); // The result page empties the cart only for this checkout
       window.location.assign(url);
-    } catch (e: any) {
-      setErr(e?.message ?? "Could not start checkout. Please try again.");
+    } catch (e) {
+      setErr(e instanceof CheckoutProblem
+        ? e.message
+        : "We couldn't start the checkout. You have not been charged. Please try again in a moment.");
     } finally {
       setLoading(false);
     }

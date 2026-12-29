@@ -34,6 +34,9 @@ if (!API_BASE) {
   console.warn("NEXT_PUBLIC_API_BASE is not set");
 }
 
+/** Its message is written for the shopper */
+export class CheckoutProblem extends Error {}
+
 export async function createCheckoutSession(
   payload: CreateCheckoutSessionPayload,
   opts?: { signal?: AbortSignal; token?: string | null }
@@ -51,16 +54,13 @@ export async function createCheckoutSession(
     cache: "no-store",
   });
 
-  if (res.status === 429) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(
-      `Too many checkout attempts (429). Please wait and try again. ${detail || ""}`
-    );
-  }
-
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Checkout session error (${res.status}). ${text || "Please try again."}`);
+    const detail = await res.text().catch(() => "");
+    console.error("Checkout failed", res.status, detail);
+    // The API words these for developers
+    if (/Insufficient stock|Variant\/size not found/.test(detail)) throw new CheckoutProblem("An item in your cart is no longer available in that size or quantity. Please change it and try again.");
+    if (res.status === 429) throw new CheckoutProblem("That was a lot of tries. Please wait a minute, then try again.");
+    throw new Error(`HTTP ${res.status}`);
   }
 
   return (await res.json()) as CreateCheckoutSessionResponse;

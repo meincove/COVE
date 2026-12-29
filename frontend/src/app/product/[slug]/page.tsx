@@ -147,7 +147,7 @@ export default function ProductPage() {
           resolvedSize = preferredSize
         } else {
           const sizeKeys = Object.keys(activeSizeMap)
-          resolvedSize = sizeKeys.length > 0 ? sizeKeys[0] : null
+          resolvedSize = sizeKeys.find((s) => activeSizeMap[s] > 0) ?? sizeKeys[0] ?? null
         }
 
         // --- resolve default quantity (per-color) ---
