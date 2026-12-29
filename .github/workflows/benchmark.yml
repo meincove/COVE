@@ -1,0 +1,57 @@
+# Real models, real money (cents). Runs only when someone with write access adds the "benchmark" label.
+name: Benchmark
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  benchmark:
+    # Pull requests from forks get no secrets.
+    if: github.event.label.name == 'benchmark' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: cove, POSTGRES_PASSWORD: cove, POSTGRES_DB: cove }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U cove" --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://cove:cove@localhost:5432/cove
+      PG_DSN: postgresql://cove:cove@localhost:5432/cove
+      USE_RDS: "1"
+      DEBUG: "True"
+      DJANGO_SECRET_KEY: benchmark-only
+      SERVICE_KEY: benchmark-only
+      DJANGO_LOG_LEVEL: ERROR
+      GEN_MODEL: openrouter:openai/gpt-4o-mini
+      EMBED_MODEL: openrouter:openai/text-embedding-3-small
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: "*/requirements.txt" }
+      - name: Start the shop's API
+        working-directory: backend
+        run: |
+          python -m venv /tmp/be && /tmp/be/bin/pip install -q -r requirements.txt
+          /tmp/be/bin/python manage.py migrate -v 0
+          /tmp/be/bin/python manage.py load_catalog --file data/productVariantsFlat_final.json --if-empty
+          nohup /tmp/be/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8001 --threads 4 > /tmp/api.log 2>&1 &
+      - name: Build the search index
+        working-directory: cove-ai-core
+        env: { OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
+        run: |
+          pip install -q -r requirements.txt
+          python scripts/generate_embeddings.py && python -m app.ingest --embed-missing
+      - name: Ask the 50 requests
+        env: { OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
+        run: bash cove-ai-core/eval/run_all.sh
+      - name: Post the result
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}", PR: "${{ github.event.pull_request.number }}" }
+        run: |
+          [ -s /tmp/benchmark.md ] || { echo "The benchmark did not finish. Last log lines:"; echo '```'; tail -n 25 /tmp/ai-*.log /tmp/api.log 2>/dev/null; echo '```'; } > /tmp/benchmark.md
+          head -c 64000 /tmp/benchmark.md > /tmp/comment.md
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file /tmp/comment.md
