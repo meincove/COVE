@@ -5,6 +5,7 @@
 *.sqlite3
 .env
 .env.*
+!.env.example
 backend/.env
 
 # Node/Next
@@ -54,3 +55,7 @@ lookbook_output.txt
 lookbook_full.txt
 gender_test_output.txt
 test_output.json
+
+backend/generated_invoices/
+backend/*dump*.json
+*.exe
