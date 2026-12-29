@@ -11,12 +11,14 @@ const AI_CORE_URL = process.env.AI_CORE_URL || 'http://127.0.0.1:8000';
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
+        const authorization = request.headers.get('authorization');
 
         // Call AI core streaming endpoint
         const response = await fetch(`${AI_CORE_URL}/ai/agent/query-stream`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                ...(authorization ? { Authorization: authorization } : {}),
             },
             body: JSON.stringify(body),
         });

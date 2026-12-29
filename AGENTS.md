@@ -5,7 +5,7 @@
 - One pull request per step, branched off `develop`. No direct commits to `develop` or `main`.
 - Never commit secrets, logs, database dumps or generated files.
 - Fix causes. Never hard-code an answer to make a test pass.
-- `frontend/src/types/agent.ts` is the contract between the frontend and the AI core. Say so in the pull request when you change it.
+- `frontend/types/agent.ts` is the contract between the frontend and the AI core. Say so in the pull request when you change it.
 - Record decisions worth explaining, and why, in `docs/DECISION_LOG.md`.
 
 ## Ponytail, lazy senior dev mode
