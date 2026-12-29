@@ -15,7 +15,6 @@ class ToolsConfig:
     DJANGO_BASE_URL: str = os.getenv("DJANGO_BASE_URL", "http://127.0.0.1:8001")
     
     # API Endpoints
-    PAYMENTS_CHECKOUT_URL: str = f"{DJANGO_BASE_URL}/api/payments/create-checkout-session/"
     ORDERS_MINE_URL: str = f"{DJANGO_BASE_URL}/api/orders/mine/"
     ORDERS_SEND_RECEIPT_URL: str = f"{DJANGO_BASE_URL}/api/send-receipt/"
     

@@ -162,7 +162,6 @@ class AgentCartAddIn(BaseModel):
     guestSessionId: Optional[str] = None
     email: Optional[str] = None
     idempotencyKey: Optional[str] = None
-    retry_count: int = 0  # CRAG: Prevent infinite loops
 
 
 class AgentCartAddOut(BaseModel):

@@ -9,7 +9,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app.cove_ai_tools import recommendations, size_fit, cart
 # Week 4 - Phase 3: New commerce tools
-from app.cove_ai_tools import checkout, orders, emails
+from app.cove_ai_tools import orders, emails
 
 log = logging.getLogger("cove.mcp.commerce")
 
@@ -133,57 +133,6 @@ async def cove_cart_get(
 
 
 # -------------------- Week 4 Phase 3: Commerce Flow Tools --------------------
-
-
-@mcp.tool(name="checkout_start")
-async def cove_checkout_start(
-    clerkUserId: Optional[str] = None,
-    guestSessionId: Optional[str] = None,
-    email: Optional[str] = None,
-    country: Optional[str] = "DE",
-    shippingSpeed: Optional[str] = "standard",
-) -> Dict[str, Any]:
-    """
-    Initiate standard checkout with Stripe Checkout Session.
-    
-    Creates a Stripe-hosted payment page for the user's current cart.
-    Returns a payment URL that the user should visit to complete purchase.
-    
-    Args:
-        clerkUserId: Clerk user ID for authenticated users
-        guestSessionId: Session ID for guest users
-        email: User's email address
-        country: ISO 2-letter country code (default: "DE")
-        shippingSpeed: "standard" or "express" (default: "standard")
-    
-    Returns:
-        {
-            "ok": bool,
-            "data": {
-                "checkoutId": str,
-                "paymentUrl": str,
-                "currency": str,
-                "total": str
-            } | None,
-            "error": str | None
-        }
-    
-    Notes:
-        - User must have non-empty cart
-        - Stock is reserved atomically during checkout creation
-        - Actual payment processing happens via Stripe webhook
-        - Returns error if cart is empty or user not identified
-    """
-    payload: Dict[str, Any] = {
-        "clerkUserId": clerkUserId,
-        "guestSessionId": guestSessionId,
-        "email": email,
-        "country": country,
-        "shippingSpeed": shippingSpeed,
-    }
-    log.info("MCP call: checkout_start payload=%s", payload)
-    result = await _maybe_await(checkout.checkout_start(payload))
-    return result
 
 
 @mcp.tool(name="order_get_status")

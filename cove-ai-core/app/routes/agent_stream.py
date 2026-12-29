@@ -97,14 +97,7 @@ async def stream_agent_with_events(body: AgentIn) -> AsyncGenerator[str, None]:
         
         # 3. Checkout Ready (checkout requests)
         elif result.kind == "checkout_ready":
-            checkout_data = result.checkout if result.checkout else {}
-            checkout_payload = {
-                'answer': result.answer,
-                'paymentUrl': checkout_data.get('paymentUrl'),
-                'checkoutPageUrl': checkout_data.get('checkoutPageUrl') or '/checkoutpage',
-                'total': checkout_data.get('total') or 0,
-                'currency': checkout_data.get('currency') or 'EUR'
-            }
+            checkout_payload = {'answer': result.answer, **result.checkout}
             yield f"event: checkout\ndata: {json.dumps(checkout_payload)}\n\n"
         
         # 4. Plain Answer (questions, general chat)
