@@ -8,6 +8,7 @@ import { useBrowseModal } from "@/hooks/useBrowseModal"
 import { uiProductToCatalogCard } from "@/lib/catalog/adapter"
 import CarouselStage from "@/components/Catalog/CarouselStage"
 import CategoryBanner from "@/components/shopping/CategoryBanner"
+import CatalogStatus, { type LoadStatus } from "@/components/shopping/CatalogStatus"
 
 type ApiImage = { image_name?: string; url?: string }
 type ApiVariant = { variant_id?: string; images?: ApiImage[] }
@@ -86,6 +87,7 @@ export default function ShoppingPageClient() {
     const { open, type, openBrowse, closeBrowse } = useBrowseModal()
 
     const [searchValue, setSearchValue] = useState("")
+    const [status, setStatus] = useState<LoadStatus>("loading")
     const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
     const [allProducts, setAllProducts] = useState<UiProduct[]>([])
 
@@ -96,15 +98,11 @@ export default function ShoppingPageClient() {
         let cancelled = false
             ; (async () => {
                 try {
-                    console.log('[ShoppingPageClient] API_BASE:', API_BASE)
-                    console.log('[ShoppingPageClient] Fetching from:', `${API_BASE}/api/products/?page=1&page_size=10000`)
                     const res = await fetch(`${API_BASE}/api/products/?page=1&page_size=10000`, { cache: "no-store" })
-                    console.log('[ShoppingPageClient] Response status:', res.status)
                     if (!res.ok) throw new Error(`HTTP ${res.status}`)
                     const json = await res.json()
                     // Handle pagination or array
                     const items: ApiProduct[] = Array.isArray(json) ? json : (json.results || [])
-                    console.log('[ShoppingPageClient] Raw items count:', items.length)
 
                     // Safe mapping
                     const mapped: UiProduct[] = []
@@ -115,13 +113,11 @@ export default function ShoppingPageClient() {
                             console.error(`[ShoppingPageClient] Failed to map product index ${idx}:`, err)
                         }
                     })
-                    console.log('[ShoppingPageClient] Successfully mapped:', mapped.length)
-                    if (mapped.length > 0) console.log('[ShoppingPageClient] First item:', mapped[0])
 
-                    if (!cancelled) setAllProducts(mapped)
+                    if (!cancelled) { setAllProducts(mapped); setStatus("ready") }
                 } catch (error) {
                     console.error('[ShoppingPageClient] Fetch error:', error)
-                    if (!cancelled) setAllProducts([])
+                    if (!cancelled) setStatus("error")
                 }
             })()
         return () => {
@@ -223,6 +219,10 @@ export default function ShoppingPageClient() {
         const top = allProducts.filter(p => p.badge === "NEW").slice(0, 15)
         return top.length > 5 ? top : allProducts.slice(0, 15)
     }, [allProducts])
+
+    if (!allProducts.length) {
+        return <LshapedNavbar><CatalogStatus status={status} emptyTitle="No products yet" /></LshapedNavbar>
+    }
 
     return (
         <LshapedNavbar

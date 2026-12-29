@@ -59,6 +59,11 @@ const nextConfig: NextConfig = {
   // Resolves "multiple lockfiles" warning
   outputFileTracingRoot: path.join(__dirname, "../"),
 
+  // Stripe's cancel link and older links use /checkout
+  async redirects() {
+    return [{ source: "/checkout", destination: "/checkoutpage", permanent: false }];
+  },
+
   typescript: {
     ignoreBuildErrors: true,
   },

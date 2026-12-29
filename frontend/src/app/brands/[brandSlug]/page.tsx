@@ -8,6 +8,7 @@ import { UiProduct, resolveImgPath, FALLBACK_IMG } from "@/lib/catalog/shared"
 import { uiProductToCatalogCard } from "@/lib/catalog/adapter"
 import HeroScanner from "@/components/shopping/HeroScanner"
 import CategoryBanner from "@/components/shopping/CategoryBanner"
+import CatalogStatus, { type LoadStatus } from "@/components/shopping/CatalogStatus"
 import ProductGridCard from "@/components/shopping/ProductGridCard"
 
 // --- Shared Types & Utils (duplicated) ---
@@ -71,6 +72,7 @@ export default function BrandStorefrontPage({ params }: { params: Promise<{ bran
 
     const [allProducts, setAllProducts] = useState<UiProduct[]>([])
     const [searchValue, setSearchValue] = useState("")
+    const [status, setStatus] = useState<LoadStatus>("loading")
     const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
 
     // Fetch All Data (could be optimized)
@@ -81,28 +83,28 @@ export default function BrandStorefrontPage({ params }: { params: Promise<{ bran
         let cancelled = false
         const fetchData = async () => {
             try {
-                // 1. Get Brand Details to know the ID
-                const decodedSlug = decodeURIComponent(brandSlug)
-                const brandRes = await fetch(`${API_BASE}/api/brands/${decodedSlug}/`)
-                if (!brandRes.ok) throw new Error('Brand not found')
-                const brandData = await brandRes.json()
-
+                // Look the brand up in the public list: /api/brands/<slug>/ is answered by a partner endpoint that expects an ID
+                const slug = decodeURIComponent(brandSlug).toLowerCase()
+                const brandsRes = await fetch(`${API_BASE}/api/brands/?page_size=1000`)
+                if (!brandsRes.ok) throw new Error(`HTTP ${brandsRes.status}`)
+                const brands: { brand_id: string; brand_name: string; slug: string }[] = (await brandsRes.json()).results || []
+                const brand = brands.find(b => b.slug.toLowerCase() === slug)
                 if (cancelled) return
-                setBrandDetails(brandData)
+                if (!brand) {
+                    setStatus("ready")
+                    return
+                }
+                setBrandDetails(brand)
 
-                // 2. Fetch products for this SPECIFIC brand using the dedicated endpoint
-                // This avoids pagination limits of the global list and ensures we get the right items
-                const productsRes = await fetch(`${API_BASE}/api/brands/${brandData.brand_id}/products/?status=active&page_size=100`, { cache: "no-store" })
+                const productsRes = await fetch(`${API_BASE}/api/products/?brand_id=${encodeURIComponent(brand.brand_id)}&page_size=1000`, { cache: "no-store" })
                 if (!productsRes.ok) throw new Error(`HTTP ${productsRes.status}`)
-                const json = await productsRes.json()
-                const items: ApiProduct[] = json.products || [] // Note: Endpoint returns { count, products: [...] }
+                const items: ApiProduct[] = (await productsRes.json()).results || []
 
                 const mapped = items.map(mapApi)
-                console.log(`[Storefront] Fetched ${mapped.length} products for brand ${brandData.brand_id}`)
-                if (!cancelled) setAllProducts(mapped)
+                if (!cancelled) { setAllProducts(mapped); setStatus("ready") }
             } catch (e) {
                 console.error("Failed to load storefront", e)
-                if (!cancelled) setAllProducts([])
+                if (!cancelled) setStatus("error")
             }
         }
         fetchData()
@@ -176,6 +178,10 @@ export default function BrandStorefrontPage({ params }: { params: Promise<{ bran
     const onResetAll = () => setActiveFilters({})
 
     const brandNameDisplay = brandSlug.toUpperCase().replace(/-/g, ' ')
+
+    if (!allProducts.length) {
+        return <LshapedNavbar><CatalogStatus status={status} emptyTitle={brandDetails ? `${brandDetails.brand_name} has no products yet` : "We couldn't find this brand"} /></LshapedNavbar>
+    }
 
     return (
         <LshapedNavbar

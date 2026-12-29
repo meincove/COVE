@@ -1,54 +1,3 @@
-// import type { Metadata } from "next";
-// import "./globals.css";
-// import { ClerkProvider } from "@clerk/nextjs";
-// import { dark } from "@clerk/themes";
-
-// // import RootOverlay from "@/components/Navbar/overlay/RootOverlay";
-// import ModalHost from "@/components/ModalHost";
-// import { ModalProvider } from "@/context/ModalContext";
-// import { ThemeProvider } from "@/components/ThemeProvider";
-// import FloatingChatbot from "@/components/cove-ai/FloatingChatbot";
-// import AnalyticsInit from "@/components/AnalyticsInit"; // Analytics tracking
-
-
-// import IslandDevToggle from "@/components/dev/IslandDevToggle";
-// import NavbarController from "@/components/Navbar/NavbarController";
-
-// export const metadata: Metadata = {
-//   title: "Cove",
-//   description: "Luxury meets tech.",
-// };
-
-// export default function RootLayout({ children }: { children: React.ReactNode }) {
-//   return (
-//     <ClerkProvider appearance={{ baseTheme: dark }}>
-//       <html lang="en" suppressHydrationWarning>
-//         <body className="antialiased" suppressHydrationWarning>
-//           <ThemeProvider>
-//             <AnalyticsInit /> {/* Initialize analytics tracking */}
-//             <ModalProvider>
-//               {/* <RootOverlay /> */}
-
-//               {/* SINGLE scroll container for everything */}
-//               <div className="tester-frame h-screen w-full overflow-y-auto overflow-x-hidden">
-//                 {/* <NavbarController /> */}
-//                 <main>{children}</main>
-//               </div>
-
-//               {/* NEW: Stunning Floating AI Chatbot – visible on ALL pages! */}
-//               <FloatingChatbot />
-
-//               <ModalHost />
-//             </ModalProvider>
-//           </ThemeProvider>
-//         </body>
-//       </html>
-//     </ClerkProvider>
-//   );
-// }
-
-
-
 import type { Metadata } from "next"
 import "./globals.css"
 import { ClerkProvider } from "@clerk/nextjs"
@@ -61,11 +10,12 @@ import AuthModal from "@/components/auth/AuthModal"
 import { ThemeProvider } from "@/components/ThemeProvider"
 import FloatingChatbot from "@/components/cove-ai/FloatingChatbot"
 import AnalyticsInit from "@/components/AnalyticsInit"
+import ImageFallback from "@/components/ImageFallback"
 import NavbarController from "@/components/Navbar/NavbarController"
 
 export const metadata: Metadata = {
-  title: "Cove",
-  description: "Luxury meets tech.",
+  title: "Cove | AI fashion stylist",
+  description: "Describe what you need and Cove's AI stylist finds the outfit, checks sizes and prices, and takes you to checkout.",
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -75,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <body className="h-[100dvh] overflow-hidden antialiased" suppressHydrationWarning>
           <ThemeProvider>
             <AnalyticsInit />
+            <ImageFallback />
             <AuthModalProvider>
               <ModalProvider>
                 {/* ✅ Single scroll root for the whole app */}

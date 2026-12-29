@@ -43,7 +43,6 @@ export function CheckoutButton({ className }: { className?: string }) {
         last_name: isSignedIn ? user?.lastName ?? null : null,
       } as const;
 
-      console.log("Sending checkout payload:", payload);
       const { url } = await createCheckoutSession(payload);
       window.location.assign(url);
     } catch (e: any) {

@@ -53,12 +53,13 @@ export default function BrandsPage() {
         <div className="min-h-screen bg-black text-white">
             {/* Header */}
             <div className="max-w-7xl mx-auto px-8 py-16">
-                <h1 className="text-6xl font-bold mb-4">Our Brands</h1>
+                <h1 className="text-4xl md:text-6xl font-bold mb-4">Our Brands</h1>
                 <p className="text-xl text-gray-400 mb-12">
                     Discover curated collections from premium lifestyle brands
                 </p>
 
                 {/* Brand Grid */}
+                {brands.length === 0 && <p className="text-gray-300">No brands to show right now. Please try again later.</p>}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                     {brands.map((brand, index) => (
                         <motion.div

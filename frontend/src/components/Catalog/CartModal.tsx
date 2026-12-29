@@ -40,7 +40,7 @@ export default function CartModal({ open, onClose }: CartModalProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           className="
-            fixed inset-0 z-[90]
+            fixed inset-0 z-[400]
             flex items-center justify-center
             bg-black/55 backdrop-blur-sm
           "
@@ -79,6 +79,7 @@ export default function CartModal({ open, onClose }: CartModalProps) {
 
               <button
                 onClick={onClose}
+                aria-label="Close cart"
                 className="h-8 w-8 rounded-full bg-slate-800/60 hover:bg-slate-700 flex items-center justify-center text-slate-200 text-sm"
               >
                 <X className="w-4 h-4" />

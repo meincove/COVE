@@ -1,33 +1,31 @@
-// cove-frontend/src/app/payment/result/page.tsx
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import ClearCart from "./ClearCart";
 
-export default function PaymentResult({
+export default async function PaymentResult({
   searchParams,
 }: {
-  searchParams: { session_id?: string };
+  searchParams: Promise<{ session_id?: string }>;
 }) {
-  const sessionId = searchParams?.session_id ?? "";
+  const { session_id } = await searchParams;
+  if (!session_id?.startsWith("cs_")) redirect("/checkoutpage");
 
+  // shortcut: says "received", not "paid", because nothing here checks the session.
+  // Upgrade when the backend has an endpoint for a session's payment status.
   return (
     <main className="min-h-screen flex items-center justify-center bg-white text-black p-6">
+      <ClearCart />
       <div className="max-w-lg w-full text-center">
-        <h1 className="text-2xl font-bold">Payment complete 🎉</h1>
+        <h1 className="text-2xl font-bold">Thank you for your order</h1>
         <p className="mt-2 text-gray-700">
-          Thank you! Your payment has been processed.
+          We received it and are confirming your payment. Your receipt will arrive by email.
         </p>
-
-        {sessionId ? (
-          <p className="mt-2 text-sm text-gray-500">
-            Stripe session: <code>{sessionId}</code>
-          </p>
-        ) : null}
-
         <div className="mt-6 flex items-center justify-center gap-3">
-          <Link href="/checkout" className="px-4 py-2 rounded-full border border-gray-300">
-            Back to Checkout
+          <Link href="/shopping" className="px-4 py-2 rounded-full border border-gray-300">
+            Keep shopping
           </Link>
           <Link href="/orders" className="px-4 py-2 rounded-full bg-black text-white">
-            View My Orders
+            View my orders
           </Link>
         </div>
       </div>

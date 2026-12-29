@@ -4,12 +4,13 @@ import React, { useState, useRef, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useUser, useClerk } from "@clerk/nextjs"
 import { useRouter, usePathname } from "next/navigation"
-import { User, LogOut, Layers, Box, Globe2, ShoppingBag, Menu, ArrowLeft, ArrowRight, ChevronRight, Loader2 } from "lucide-react"
+import { User, LogOut, Layers, Box, ShoppingBag, Menu, ArrowLeft, ArrowRight, ChevronRight, Loader2 } from "lucide-react"
 import { Transition } from "framer-motion"
 import clsx from "clsx"
 
 import { cn } from "@/lib/utils"
 /* Components */
+import CatalogLinks from "@/components/Navbar/CatalogLinks"
 import EnhancedSearchbar from "@/components/Navbar/EnhancedSearchbar"
 import { useCartStore } from "@/store/cartStore"
 import CartModal from "@/components/Catalog/CartModal"
@@ -125,6 +126,11 @@ export default function LShapedNavbar({
 
     // SIDEBAR OPEN/CLOSE STATE
     const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+    const [openGroup, setOpenGroup] = useState<string | null>(null)
+    // On phones the sidebar would cover most of the page
+    useEffect(() => {
+        if (window.innerWidth < 768) setIsSidebarOpen(false)
+    }, [])
     const sidebarWidth = isSidebarOpen ? "240px" : "0px"
     // We keep a small reservation for the "rail" visual if needed, but requested "minimize going left side" implies smooth 0 width.
 
@@ -232,6 +238,7 @@ export default function LShapedNavbar({
                                 onClick={() => setIsSidebarOpen(false)}
                                 className="p-2 hover:bg-black/5 rounded-lg transition-colors text-black/60"
                                 title="Minimize Sidebar"
+                                aria-label="Hide filters"
                             >
                                 <ArrowLeft size={16} />
                             </button>
@@ -243,13 +250,29 @@ export default function LShapedNavbar({
                                 const selectedCount = activeFilters[group.label]?.length || 0
                                 const isAnyOptionActive = selectedCount > 0
                                 return (
-                                    <FilterItem
-                                        key={group.label}
-                                        label={group.label}
-                                        count={selectedCount}
-                                        isActive={isAnyOptionActive}
-                                        onClick={() => { }}
-                                    />
+                                    <div key={group.label}>
+                                        <FilterItem
+                                            label={group.label}
+                                            count={selectedCount}
+                                            isActive={isAnyOptionActive}
+                                            onClick={() => setOpenGroup(prev => prev === group.label ? null : group.label)}
+                                        />
+                                        {openGroup === group.label && (
+                                            <div className="pl-3 py-1 space-y-1">
+                                                {group.options.map(option => (
+                                                    <label key={option} className="flex items-center gap-2 px-2 py-1 text-xs text-black/70 capitalize cursor-pointer hover:text-black">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="accent-black"
+                                                            checked={activeFilters[group.label]?.includes(option) ?? false}
+                                                            onChange={() => onFilterToggle?.(group.label, option)}
+                                                        />
+                                                        {option}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                 )
                             })}
                         </div>
@@ -278,7 +301,7 @@ export default function LShapedNavbar({
                         transition={SPRING_TRANSITION}
                     >
                         {/* Navbar Content */}
-                        <div className="absolute top-0 left-0 right-0 h-[64px] flex items-center px-6">
+                        <div className="absolute top-0 left-0 right-0 h-[64px] flex items-center px-3 md:px-6">
 
                             {/* Nav Buttons (Catalog / Brands) */}
                             <div className="flex items-center gap-2 mr-auto">
@@ -312,7 +335,7 @@ export default function LShapedNavbar({
                                 layout
                                 className={clsx(
                                     "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-spring",
-                                    menuState === "search" ? "w-[60%] pl-4" : "w-[320px]"
+                                    menuState === "search" ? "w-[70%] md:w-[60%] md:pl-4" : "w-[38%] md:w-[320px]"
                                 )}
                             >
                                 <EnhancedSearchbar
@@ -330,7 +353,7 @@ export default function LShapedNavbar({
 
                             {/* HERO TOGGLE */}
                             {menuState !== "search" && (
-                                <div className="absolute left-[calc(50%+180px)] top-1/2 -translate-y-1/2 ml-4">
+                                <div className="hidden lg:block absolute left-[calc(50%+180px)] top-1/2 -translate-y-1/2 ml-4">
                                     <button
                                         onClick={toggleHero}
                                         className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center transition-all text-black/60 hover:text-black"
@@ -353,8 +376,8 @@ export default function LShapedNavbar({
                                 </a>
 
 
-                                <IconButton label="Language"> <Globe2 size={18} strokeWidth={2} /> </IconButton>
-                                <div className="w-[1px] h-6 bg-black/5 mx-1 hidden md:block" />
+                                
+                                
                                 <IconButton onClick={() => setCartOpen(true)} badge={itemCount > 0 ? itemCount : undefined} label="Cart">
                                     <ShoppingBag size={18} strokeWidth={2} />
                                 </IconButton>
@@ -391,15 +414,15 @@ export default function LShapedNavbar({
 
                                     {/* BRANDS CONTENT */}
                                     {menuState === "brands" && (
-                                        <div className="h-full px-12">
+                                        <div className="h-full md:px-12">
                                             <div className="flex justify-between items-end mb-6">
                                                 <h3 className="text-xl font-black uppercase tracking-tight text-black">Select Brand</h3>
-                                                <button className="text-xs font-bold underline opacity-50 hover:opacity-100 text-black">View All</button>
+                                                <button onClick={() => router.push("/brands")} className="text-xs font-bold underline opacity-60 hover:opacity-100 text-black">View All</button>
                                             </div>
                                             {loadingBrands ? (
                                                 <div className="flex justify-center p-10"><div className="w-6 h-6 rounded-full border-2 border-black/10 border-t-black animate-spin" /></div>
                                             ) : (
-                                                <div className="grid grid-cols-4 gap-4">
+                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                                     {brands.slice(0, 8).map(brand => (
                                                         <div
                                                             key={brand.brand_id}
@@ -419,22 +442,7 @@ export default function LShapedNavbar({
 
                                     {/* CATALOG CONTENT */}
                                     {menuState === "catalog" && (
-                                        <div className="h-full px-12 grid grid-cols-3 gap-8">
-                                            {[
-                                                { title: "Men", items: ["New Arrivals", "Best Sellers", "Clothing", "Shoes"] },
-                                                { title: "Women", items: ["New Arrivals", "Trending", "Clothing", "Accessories"] },
-                                                { title: "Collections", items: ["Summer '26", "Streetwear", "Minimalist", "Workwear"] }
-                                            ].map((col, i) => (
-                                                <div key={i} className="bg-gray-50 p-6 rounded-3xl border border-black/5 hover:border-black/10 transition-colors">
-                                                    <h4 className="font-black uppercase tracking-tight mb-4 text-black">{col.title}</h4>
-                                                    <ul className="space-y-3">
-                                                        {col.items.map(item => (
-                                                            <li key={item}><button className="text-sm font-semibold text-black/70 hover:text-black transition-colors">{item}</button></li>
-                                                        ))}
-                                                    </ul>
-                                                </div>
-                                            ))}
-                                        </div>
+                                        <div className="md:px-12"><CatalogLinks onNavigate={closeMenu} /></div>
                                     )}
                                 </motion.div>
                             )}
@@ -458,6 +466,7 @@ export default function LShapedNavbar({
                         >
                             <button
                                 onClick={() => setIsSidebarOpen(true)}
+                                aria-label="Show filters"
                                 className="bg-white border border-black/10 rounded-r-xl p-3 shadow-md flex items-center gap-2 group-hover:pl-4 transition-all"
                             >
                                 <ChevronRight size={16} className="text-black/60" />
@@ -479,13 +488,15 @@ function TextButton({ label, icon, active, onClick }: { label: string, icon: Rea
     return (
         <button
             onClick={onClick}
+            aria-label={label}
+            aria-expanded={active}
             className={clsx(
-                "hidden md:flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all",
+                "flex items-center gap-2 px-2.5 md:px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all",
                 active ? "bg-black text-white" : "hover:bg-black/5 text-black/60 hover:text-black"
             )}
         >
             {icon}
-            <span>{label}</span>
+            <span className="hidden md:inline">{label}</span>
         </button>
     )
 }
@@ -495,6 +506,7 @@ function IconButton({ children, onClick, badge, active, label, className }: { ch
         <div className={clsx("relative group", className)}>
             <button
                 onClick={onClick}
+                aria-label={label}
                 className={clsx(
                     "w-10 h-10 flex items-center justify-center rounded-full transition-all duration-300",
                     active ? "bg-black text-white" : "hover:bg-black/5 text-black/70"

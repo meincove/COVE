@@ -3,8 +3,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Minus, Plus, Heart, ChevronDown, ExternalLink } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { Minus, Plus, Heart, ExternalLink } from 'lucide-react'
 import clsx from 'clsx'
 import { useCartStore } from '@/store/cartStore'
 import { trackAddToCart } from '@/utils/analytics'
@@ -34,36 +33,6 @@ type ProductConfiguratorProps = {
   defaultSelectedSize?: string | null
   initialQuantity?: number
   affiliateUrl?: string
-}
-
-// Simple Accordion for extra details
-function Accordion({ title, children }: { title: string, children: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="border-b border-black/10 last:border-0">
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between py-4 text-sm font-medium text-black hover:text-black/70 transition-colors"
-      >
-        {title}
-        <ChevronDown size={16} className={clsx("transition-transform", open && "rotate-180")} />
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="pb-4 text-xs text-black/60 leading-relaxed">
-              {children}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
 }
 
 export default function ProductConfigurator({
@@ -227,7 +196,6 @@ export default function ProductConfigurator({
       <div className="space-y-4">
         <div className="flex justify-between items-baseline">
           <p className="text-xs uppercase font-bold text-black/50 tracking-widest">Select Size</p>
-          <button className="text-[10px] underline text-black/40 hover:text-black">Size Guide</button>
         </div>
 
         <div className="grid grid-cols-5 gap-2">
@@ -273,12 +241,12 @@ export default function ProductConfigurator({
           </div>
         )}
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {/* Quantity Stepper */}
           <div className="flex items-center bg-gray-100 rounded-full h-12 px-2">
-            <button onClick={decQuantity} className="w-9 h-full flex items-center justify-center hover:bg-white rounded-full transition-colors"><Minus size={14} /></button>
+            <button onClick={decQuantity} aria-label="Decrease quantity" className="w-9 h-full flex items-center justify-center hover:bg-white rounded-full transition-colors"><Minus size={14} /></button>
             <span className="w-8 text-center text-sm font-semibold">{quantity}</span>
-            <button onClick={incQuantity} className="w-9 h-full flex items-center justify-center hover:bg-white rounded-full transition-colors"><Plus size={14} /></button>
+            <button onClick={incQuantity} aria-label="Increase quantity" className="w-9 h-full flex items-center justify-center hover:bg-white rounded-full transition-colors"><Plus size={14} /></button>
           </div>
 
           {/* Add To Cart or Affiliate Button */}
@@ -295,7 +263,7 @@ export default function ProductConfigurator({
             <button
               onClick={handleAddToCart}
               disabled={!selectedSize || quantity <= 0}
-              className="flex-1 bg-black text-white h-12 rounded-full font-bold text-sm uppercase tracking-widest hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-xl shadow-black/10 transition-all active:scale-[0.98]"
+              className="flex-1 min-w-[150px] bg-black text-white h-12 rounded-full font-bold text-sm uppercase tracking-widest hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-xl shadow-black/10 transition-all active:scale-[0.98]"
             >
               Add to Cart
             </button>
@@ -311,6 +279,8 @@ export default function ProductConfigurator({
           {/* Like */}
           <button
             onClick={() => setLiked(!liked)}
+            aria-label="Like"
+            aria-pressed={liked}
             className="h-12 w-12 flex items-center justify-center rounded-full border border-gray-200 text-gray-400 hover:text-red-500 hover:border-red-200 hover:bg-red-50 transition-colors"
           >
             <Heart size={20} className={clsx("transition-transform", liked && "fill-red-500 text-red-500 scale-110")} />
@@ -318,16 +288,6 @@ export default function ProductConfigurator({
         </div>
       </div>
 
-      {/* Extra Info Accordions */}
-      <div className="pt-6">
-        <Accordion title="Shipping & Returns">
-          We offer free standard shipping on all orders over €150. Returns are accepted within 30 days of delivery.
-        </Accordion>
-        <Accordion title="Care Instructions">
-          Machine wash cold with like colors. Tumble dry low. Do not bleach. Iron on low heat if needed.
-        </Accordion>
-      </div>
     </div>
   )
 }
-
