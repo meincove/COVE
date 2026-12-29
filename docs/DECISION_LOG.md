@@ -72,5 +72,4 @@ Why things are the way they are. Newest day first. Numbers were measured, and th
 
 ## Known and not fixed yet
 - Collaborative filtering imports the Django project from inside the AI core, which cannot work once the two are deployed separately.
-- A shopper can have several carts, checkout picks one arbitrarily, and carts are not emptied after payment.
 - The catalogue has no shoes, but the outfit builder looks for tops, bottoms and shoes.

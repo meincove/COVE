@@ -356,6 +356,28 @@ def create_checkout_session(request):
 create_checkout_session.throttle_scope = "checkout"
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def checkout_status(request):
+    """
+    GET /api/payments/checkout-status/?session_id=cs_...
+    Returns {"status": "open|complete|expired", "paymentStatus": "paid|unpaid|no_payment_required"}
+
+    Asks Stripe, because the shopper can arrive here before the webhook does.
+    """
+    session_id = request.GET.get("session_id", "")
+    if not session_id.startswith("cs_"):
+        return JsonResponse({"error": "invalid_session_id"}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        session = stripe.checkout.Session.retrieve(session_id)
+    except stripe.error.InvalidRequestError:
+        return JsonResponse({"error": "not_found"}, status=status.HTTP_404_NOT_FOUND)
+    except stripe.error.StripeError:
+        log.exception("Could not read checkout session")
+        return JsonResponse({"error": "stripe_error"}, status=status.HTTP_502_BAD_GATEWAY)
+    return JsonResponse({"status": session.status, "paymentStatus": session.payment_status})
+
+
 def _send_order_receipt(order_id: int, resend: bool = False) -> None:
     """
     Send the order receipt e-mail.

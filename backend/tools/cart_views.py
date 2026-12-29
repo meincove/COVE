@@ -22,7 +22,7 @@ def _serialize_cart(cart: Cart) -> Dict[str, Any]:
     items = []
     total = 0.0
     
-    for item in cart.items.select_related('variant', 'variant__product').all():
+    for item in cart.items.select_related('variant', 'variant__product').order_by('pk'):
         variant = item.variant
         product = variant.product
         
@@ -59,24 +59,36 @@ def _serialize_cart(cart: Cart) -> Dict[str, Any]:
         "itemCount": sum(i["quantity"] for i in items),
     }
 
+def _find_cart(clerk_user_id, guest_session_id) -> Optional[Cart]:
+    """The shopper's cart. Checkout picks it the same way."""
+    if clerk_user_id:
+        return Cart.objects.filter(clerk_user_id=clerk_user_id).first()
+    if guest_session_id:
+        return Cart.objects.filter(guest_session_id=guest_session_id).first()
+    return None
+
+
+def _cart_by_id(data: Dict[str, Any]) -> Optional[Cart]:
+    """A signed-in shopper's cart needs their ID too, which owner_only has checked."""
+    cart = Cart.objects.filter(cart_id=data.get("cartId")).first()
+    if cart and cart.clerk_user_id and cart.clerk_user_id != data.get("clerkUserId"):
+        return None
+    return cart
+
+
 def _get_or_create_cart(data: Dict[str, Any]) -> Cart:
     cart_id = data.get("cartId")
-    
     if cart_id:
-        try:
-            return Cart.objects.get(cart_id=cart_id)
-        except Cart.DoesNotExist:
-            pass
-            
-    # Create new cart
-    new_id = cart_id or str(uuid.uuid4())
-    cart = Cart.objects.create(
-        cart_id=new_id,
-        clerk_user_id=data.get("clerkUserId"),
-        guest_session_id=data.get("guestSessionId"),
-        email=data.get("email"),
-    )
-    return cart
+        cart = _cart_by_id(data)
+        if cart:
+            return cart
+
+    new = {"cart_id": str(uuid.uuid4()), "email": data.get("email")}
+    if data.get("clerkUserId"):
+        return Cart.objects.get_or_create(clerk_user_id=data["clerkUserId"], defaults=new)[0]
+    if data.get("guestSessionId"):
+        return Cart.objects.get_or_create(guest_session_id=data["guestSessionId"], defaults=new)[0]
+    return Cart.objects.create(**new)
 
 # --- Views -------------------------------------------------------------------
 
@@ -108,6 +120,8 @@ def cart_add(request):
     with transaction.atomic():
         cart = _get_or_create_cart(data)
         
+        # Lock the cart, so two adds at once cannot overwrite each other's quantity.
+        cart = Cart.objects.select_for_update().get(pk=cart.pk)
         item, created = CartItem.objects.get_or_create(
             cart=cart,
             variant=variant,
@@ -147,9 +161,11 @@ def cart_update(request):
         return Response({"detail": "cartId, variantId, size required"}, status=400)
         
     try:
-        cart = Cart.objects.get(cart_id=cart_id)
         variant = ColorGroup.objects.get(variant_id=variant_id)
-    except (Cart.DoesNotExist, ColorGroup.DoesNotExist):
+    except ColorGroup.DoesNotExist:
+        variant = None
+    cart = _cart_by_id(data)
+    if not cart or not variant:
         return Response({"detail": "Cart or Variant not found"}, status=404)
         
     try:
@@ -189,11 +205,7 @@ def cart_get(request):
         return Response({"detail": "clerkUserId or guestSessionId required"}, status=400)
     
     # Try to find existing cart
-    cart = None
-    if clerk_user_id:
-        cart = Cart.objects.filter(clerk_user_id=clerk_user_id).first()
-    elif guest_session_id:
-        cart = Cart.objects.filter(guest_session_id=guest_session_id).first()
+    cart = _find_cart(clerk_user_id, guest_session_id)
     
     if not cart:
         # Return empty cart
@@ -224,11 +236,7 @@ def cart_clear(request):
         return Response({"detail": "clerkUserId or guestSessionId required"}, status=400)
     
     # Find cart
-    cart = None
-    if clerk_user_id:
-        cart = Cart.objects.filter(clerk_user_id=clerk_user_id).first()
-    elif guest_session_id:
-        cart = Cart.objects.filter(guest_session_id=guest_session_id).first()
+    cart = _find_cart(clerk_user_id, guest_session_id)
     
     if cart:
         # Delete all cart items
