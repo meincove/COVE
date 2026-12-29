@@ -166,6 +166,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 12,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     'DEFAULT_AUTHENTICATION_CLASSES': [],
+    # Closed by default: a view that lets the public write must say AllowAny itself.
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
 
     # NEW: Throttling
     "DEFAULT_THROTTLE_CLASSES": [
