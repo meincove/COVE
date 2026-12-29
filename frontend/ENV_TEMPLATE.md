@@ -21,11 +21,10 @@ NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/shop
 # ========================================
 # BACKEND API
 # ========================================
-NEXT_PUBLIC_BACKEND_URL=http://localhost:8000
+NEXT_PUBLIC_API_BASE=http://localhost:8001
 
 # ========================================
 # OPTIONAL: For production
 # ========================================
 # NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_your_production_key
 # CLERK_SECRET_KEY=sk_live_your_production_secret
-# NEXT_PUBLIC_BACKEND_URL=https://api.yourdomain.com

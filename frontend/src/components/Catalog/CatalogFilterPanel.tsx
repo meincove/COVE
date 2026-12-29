@@ -100,27 +100,6 @@ export default function CatalogFilterPanel({
             />
           </div>
         </div>
-
-        {/* Footer – Advanced panel placeholder (still dummy for now) */}
-        <div className="flex items-center justify-between pt-1">
-          <span className="text-[10px] uppercase tracking-[0.24em] text-slate-400">
-            Advanced panel
-          </span>
-          <button
-            className="
-              text-[11px] font-medium
-              px-3 py-1.5
-              rounded-full
-              bg-slate-800
-              border border-white/15
-              text-slate-50
-              hover:bg-slate-700 hover:border-white/40
-              transition
-            "
-          >
-            Open
-          </button>
-        </div>
       </div>
     </div>
   )
