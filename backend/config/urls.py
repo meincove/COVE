@@ -62,7 +62,6 @@ urlpatterns = [
     # tools gateway
     path("tools/", include("tools.urls")),
     path("tools/", include("tools.cart.urls")),
-    path("tools/", include("tools.orders.urls")),  
     
     path("ai_profiles/", include("ai_profiles.urls"))
 ]

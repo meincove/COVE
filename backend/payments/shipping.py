@@ -40,7 +40,3 @@ def shipping_amount_for(country: str, weight_g: int = 0, speed: str = "standard"
         if lo <= weight_g < hi:
             return amt
     return table[-1][2]
-
-def speed_display_name(speed: str) -> str:
-    s = (speed or "standard").lower()
-    return "Express" if s == "express" else "Standard"

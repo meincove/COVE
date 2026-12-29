@@ -26,6 +26,9 @@ load_dotenv(BASE_DIR / ".env")
 CLERK_SECRET_KEY = os.getenv("CLERK_SECRET_KEY")
 
 CLERK_WEBHOOK_SECRET = os.getenv("CLERK_WEBHOOK_SECRET")
+# Host of the Clerk app that issues sign-in tokens, e.g. "your-app-1.clerk.accounts.dev".
+# Without it every token is rejected.
+CLERK_FRONTEND_API = os.getenv("CLERK_FRONTEND_API", "")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 
 
@@ -118,11 +121,12 @@ ALLOWED_HOSTS = [
     h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",") if h.strip()
 ]
 
+# Sites that may call this API from a browser. Sign-in tokens issued to other sites are rejected.
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:3001",
-    "http://127.0.0.1:3001",
+    o.strip() for o in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001",
+    ).split(",") if o.strip()
 ]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -179,6 +183,7 @@ REST_FRAMEWORK = {
         "anon": "60/min",      # all anonymous requests
         "user": "120/min",     # authenticated users
         "checkout": "10/min",  # our checkout endpoint (scoped)
+        "orders_mine": "30/min",
         "order_email": "5/hour",  # order email resend (scoped)
     },
 }

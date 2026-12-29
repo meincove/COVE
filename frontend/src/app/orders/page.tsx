@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { getOrCreateGuestId } from "@/utils/guest";
 import { formatCurrency, parsePrice, formatOrderDate } from "@/utils/money";
 import type { Order } from "@/types/orders";
@@ -62,6 +62,7 @@ function stripeSubtotalDisplay(o: Order) {
 export default function OrdersPage() {
   const router = useRouter();
   const { isLoaded, isSignedIn, user } = useUser();
+  const { getToken } = useAuth();
 
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,11 +90,14 @@ export default function OrdersPage() {
 
         const url =
           identity.type === "clerk"
-            ? `${API_BASE}/api/orders/mine/?clerkUserId=${encodeURIComponent(identity.id)}`
+            ? `${API_BASE}/api/orders/mine/`
             : `${API_BASE}/api/orders/mine/?guestSessionId=${encodeURIComponent(identity.id)}`;
 
+        // The API identifies the shopper from this token, not from an ID in the URL.
+        const token = identity.type === "clerk" ? await getToken() : null;
+
         const data = await getJson<Order[]>(url, {
-          headers: { "Content-Type": "application/json" },
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           signal,
         });
 
@@ -104,7 +108,7 @@ export default function OrdersPage() {
         setOrders([]);
       }
     },
-    [identity]
+    [identity, getToken]
   );
 
 

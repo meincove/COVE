@@ -7,6 +7,8 @@ Provides order history querying and status checking.
 import logging
 from typing import List, Dict, Any
 
+from app.core.auth_context import shopper_auth_headers
+
 from .config import ToolsConfig
 from .types import (
     OrderGetStatusInput,
@@ -22,21 +24,21 @@ logger = logging.getLogger(__name__)
 
 async def order_get_status(payload: OrderGetStatusInput) -> OrderGetStatusOutput:
     """
-    Query order history for a user.
+    Query order history for the shopper making this request.
     
     Fetches recent orders with full details including items, totals, and status.
-    Supports multiple identification methods with priority:
-    clerkUserId > guestSessionId > email > paymentIntentId
+    Django decides whose orders these are from the shopper's sign-in token, or returns
+    the single order matching paymentIntentId. A clerkUserId or email in the payload is
+    ignored, because the browser can put anything there.
     
     Args:
-        payload: Query parameters with at least one identification method
+        payload: Optional limit and paymentIntentId
         
     Returns:
         OrderGetStatusOutput with list of orders or error
         
     Example:
         >>> result = await order_get_status({
-        ...     "clerkUserId": "user_123",
         ...     "limit": 5
         ... })
         >>> for order in result["data"]["orders"]:
@@ -48,37 +50,18 @@ async def order_get_status(payload: OrderGetStatusInput) -> OrderGetStatusOutput
         - Maximum limit enforced by backend: 20 orders
         - Includes full order items for order analysis
     """
-    # Validate at least one identifier is provided
-    if not any([
-        payload.get("clerkUserId"),
-        payload.get("guestSessionId"),
-        payload.get("email"),
-        payload.get("paymentIntentId")
-    ]):
-        return {
-            "ok": False,
-            "data": None,
-            "error": "At least one identifier required (clerkUserId, guestSessionId, email, or paymentIntentId)"
-        }
+    headers = shopper_auth_headers()
+    if not headers and not payload.get("paymentIntentId"):
+        return {"ok": False, "data": None, "error": "please sign in to see your orders."}
     
-    logger.info("Querying order history", extra={
-        "clerk_user": payload.get("clerkUserId"),
-        "limit": payload.get("limit", 3)
-    })
+    logger.info("Querying order history", extra={"limit": payload.get("limit", 3)})
     
     # Build query parameters
     params: Dict[str, Any] = {
         "limit": payload.get("limit", 3)
     }
     
-    # Add identifier (priority order)
-    if payload.get("clerkUserId"):
-        params["clerkUserId"] = payload["clerkUserId"]
-    elif payload.get("guestSessionId"):
-        params["guestSessionId"] = payload["guestSessionId"]
-    elif payload.get("email"):
-        params["email"] = payload["email"]
-    elif payload.get("paymentIntentId"):
+    if payload.get("paymentIntentId"):
         params["paymentIntentId"] = payload["paymentIntentId"]
     
     client = get_http_client()
@@ -87,7 +70,8 @@ async def order_get_status(payload: OrderGetStatusInput) -> OrderGetStatusOutput
         # Call Django orders/mine endpoint
         response = await client.get(
             ToolsConfig.ORDERS_MINE_URL,
-            params=params
+            params=params,
+            headers=headers
         )
         
         # Transform Django response to our normalized format
@@ -140,6 +124,8 @@ async def order_get_status(payload: OrderGetStatusInput) -> OrderGetStatusOutput
         
     except ToolsHTTPError as e:
         logger.error(f"Order query failed: {e}", extra={"status_code": e.status_code})
+        if e.status_code == 401:
+            return {"ok": False, "data": None, "error": "please sign in again to see your orders."}
         return {
             "ok": False,
             "data": None,
