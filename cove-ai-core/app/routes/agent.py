@@ -32,7 +32,6 @@ from app.cove_ai_tools import recommendations as tools_recs
 from app.cove_ai_tools import size_fit as tools_size_fit
 from app.cove_ai_tools import cart as tools_cart
 # Week 4 - Phase 4: Commerce tools
-from app.cove_ai_tools import checkout as tools_checkout
 from app.cove_ai_tools import orders as tools_orders
 from app.cove_ai_tools import emails as tools_emails
 from app.history_logger import log_history_turn
@@ -2149,62 +2148,17 @@ async def _agent_query_impl(
 
         debug_plan["fit_used"] = False
 
-    # --- Branch 2a: CHECKOUT (Week 4) -------------------------------------------
+    # --- Branch 2a: CHECKOUT -----------------------------------------------------
     if intent_kind == "checkout_start":
-        try:
-            payload = {
-                "clerkUserId": body.clerkUserId,
-                "guestSessionId": body.guestSessionId,
-                "email": body.email,
-                "country": "DE",  # Default, could be enhanced with user profile
-                "shippingSpeed": "standard",
-            }
-            
-            result = await tools_checkout.checkout_start(payload)
-            
-            if result.get("ok"):
-                checkout_data = result["data"]
-                checkout_url = checkout_data["paymentUrl"]
-                total = checkout_data.get("total", "0.00")
-                
-                debug_plan["checkout_used"] = True
-                debug_plan["checkout_total"] = total
-                
-                # Week 4: Offer two checkout options for better UX
-                return AgentOut(
-                    kind="checkout_ready",
-                    answer=f"✅ Checkout ready! Your total is €{total}. Choose how you'd like to proceed:",
-                    citations=[],
-                    items=[],
-                    checkout={
-                        "paymentUrl": checkout_url,
-                        "checkoutPageUrl": "/checkoutpage",  # Review cart page
-                        "total": float(total) if total else 0.0,
-                        "currency": "EUR",
-                        "checkoutId": checkout_data.get("checkoutId", ""),
-                    },
-                    debug_plan=debug_plan,
-                )
-            else:
-                error_msg = result.get("error", "Checkout failed")
-                debug_plan["checkout_error"] = error_msg
-                
-                return AgentOut(
-                    kind="answer",
-                    answer=f"Sorry, I couldn't start checkout: {error_msg}",
-                    citations=[],
-                    items=[],
-                    debug_plan=debug_plan,
-                )
-        except Exception as e:
-            log.exception("checkout_start failed")
-            return AgentOut(
-                kind="answer",
-                answer="Sorry, checkout is temporarily unavailable. Please try again.",
-                citations=[],
-                items=[],
-                debug_plan=debug_plan,
-            )
+        # Only the shopper's click on the checkout page reserves stock and opens a payment.
+        return AgentOut(
+            kind="checkout_ready",
+            answer="You can review your bag and pay on the checkout page.",
+            citations=[],
+            items=[],
+            checkout={"checkoutPageUrl": "/checkoutpage"},
+            debug_plan=debug_plan,
+        )
 
     # --- Branch 2b: ORDER HISTORY (Week 4) --------------------------------------
     if intent_kind == "order_query":
@@ -2827,24 +2781,6 @@ async def _agent_query_impl(
             context=verify_ctx,
             tool_outputs=verify_tools
         )
-        if verification.get("status") == "RETRY" and body.retry_count < 1:
-            refined_q = verification.get("refined_query")
-            if refined_q:
-                log.warning(f"🔄 [CRAG] Verifier requested RETRY (Attempt {body.retry_count+1}/2). New Query: '{refined_q}'")
-                
-                # Create deep copy of messages to modify the last one
-                new_msgs = [m.copy() for m in body.messages]
-                if new_msgs and new_msgs[-1].role == "user":
-                    new_msgs[-1].content = refined_q
-                
-                # Recursive call with refined query
-                new_body = body.copy(update={
-                    "messages": new_msgs,
-                    "retry_count": body.retry_count + 1
-                })
-                
-                return await agent_chat(new_body)
-
         intro_line = verification["refined_answer"]
         suggestions = verification["suggestions"]
         log.debug("✅ [VERIFIER] Status: %s | Suggestions: %s", verification.get("status"), len(suggestions))

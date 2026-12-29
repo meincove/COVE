@@ -9,34 +9,6 @@ from decimal import Decimal
 
 
 # ============================================================================
-# Checkout Types
-# ============================================================================
-
-class CheckoutStartInput(TypedDict, total=False):
-    """Input schema for standard checkout initiation."""
-    clerkUserId: str
-    guestSessionId: str
-    email: str
-    country: Optional[str]  # ISO 2-letter code
-    shippingSpeed: Optional[Literal["standard", "express"]]
-
-
-class CheckoutStartOutput(TypedDict):
-    """Output schema for standard checkout."""
-    ok: bool
-    data: Optional['CheckoutStartData']
-    error: Optional[str]
-
-
-class CheckoutStartData(TypedDict):
-    """Checkout session data."""
-    checkoutId: str
-    paymentUrl: str
-    currency: str
-    total: str  # Decimal as string for JSON serialization
-
-
-# ============================================================================
 # Orders Types
 # ============================================================================
 

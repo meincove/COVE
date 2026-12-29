@@ -70,14 +70,6 @@ async def main() -> None:
                 "clerkUserId": "user_test_123"
             })
             
-            # Test 4: checkout_start (NEW - Week 4)
-            await test_tool(session, "checkout_start", {
-                "clerkUserId": "user_test_123",
-                "email": "test@example.com",
-                "country": "DE",
-                "shippingSpeed": "standard"
-            })
-            
             # Test 5: order_get_status (NEW - Week 4)
             await test_tool(session, "order_get_status", {
                 "clerkUserId": "user_test_123",

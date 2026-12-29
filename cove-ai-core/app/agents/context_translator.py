@@ -4,7 +4,7 @@ import logging
 import os
 from typing import Dict, Any, List, Optional
 from pydantic import BaseModel, Field
-from litellm import completion
+import litellm
 
 log = logging.getLogger("cove.context_translator")
 
@@ -66,7 +66,7 @@ RULES:
 
         try:
             log.info(f"🧠 [CONTEXT] Translating with model: {self.model}")
-            response = completion(
+            response = await litellm.acompletion(
                 model=self.model,
                 messages=messages,
                 response_format={"type": "json_object"},
@@ -81,28 +81,8 @@ RULES:
             return strategy
 
         except Exception as e:
-            log.warning(f"⚠️ [CONTEXT] Primary matching failed ({e}). Retrying with fallback 'gpt-4o-mini'...")
-            try:
-                # Fallback to standard OpenAI model name if provider string fails
-                response = completion(
-                    model="gpt-4o-mini",
-                    messages=messages,
-                    response_format={"type": "json_object"},
-                    temperature=0.0
-                )
-                content = response.choices[0].message.content
-                data = json.loads(content)
-                strategy = SearchStrategy(**data)
-                return strategy
-            except Exception as e2:
-                log.error(f"❌ [CONTEXT] ALL Translations failed: {e2}")
-                # Fallback strategy
-                return SearchStrategy(
-                    semantic_query=query,
-                    filters={},
-                    boost_attributes=[],
-                    reasoning=f"Fallback due to error: {e2}"
-                )
+            log.warning(f"⚠️ [CONTEXT] Translation failed, searching with the shopper's own words: {e}")
+            return SearchStrategy(semantic_query=query, filters={}, reasoning=f"Fallback due to error: {e}")
 
 _translator = None
 

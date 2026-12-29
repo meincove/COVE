@@ -2,6 +2,42 @@
 
 Why things are the way they are. Newest day first. Numbers were measured, and the method is given.
 
+## 29 December 2026: the next assistant (decided, not built yet)
+
+### What a chat turn does today
+- **Measured** with a scripted model, so it shows the flow and not answer quality: a product search makes seven model calls in a row, and "hi" makes five. The classifier runs twice, and it is always told "no products shown yet", because products shown are saved only on a route the shop does not use.
+
+### One shopping agent, one stylist, facts guarded by code
+- **Alternatives:** repair the chain; a router with fixed workflows; a supervisor with specialist agents.
+- **Decision:** one agent that picks from about nine tools and answers. Follow-ups and mixed requests ("the second one in M, and can I return it?") are where fixed routes break. A supervisor adds handovers that one shop with one conversation does not need.
+- **Stylist:** the one specialist. Whether a top, bottom and outer layer work together depends on shade, cut, pattern and formality at once, which rules cannot judge: bright yellow with royal blue clashes, pale yellow with navy does not. It sees the shortlists for all slots together, picks whole outfits, and may ask once for something more specific.
+- **Taste comes from the shopper,** in this order: this message, the occasion, the conversation, the saved profile. When it is unknown, show three clearly different outfits rather than ask a questionnaire.
+- **Code owns the facts:** prices, sizes, stock and budget are compared with the database, not checked by a second model. Shoppers confirm anything that touches the cart or money.
+- **From data, not photos:** the 1,933 products share 19 main photos, so the stylist reads colour codes, cut, pattern and dress code.
+- **Today's builder** picks each slot on its own (first search result within that slot's budget), then checks for clashes and shows the outfit anyway.
+
+### Our own loop, plain functions
+- **Alternatives:** LangGraph, the OpenAI Agents SDK, tools over MCP.
+- **Decision:** a small loop of our own. Chats finish in seconds and history is already in Postgres, so a framework for pausing and resuming would repeat what exists. It also lets LiteLLM (about 180 MB) go later.
+- **Revisit:** if the tools pass about 20, if separate teams own parts of it, or if the models tested choose tools badly. The fallback is a router over the same functions.
+
+### How it will be judged
+- The same benchmark runs on both versions, and the new one replaces the old one only if it wins. Outfits are compared blind, against a described shopper. With 10 follow-up conversations, one answer moves the score by 10 points, so this is a safety check and not proof.
+
+## 29 December 2026: three repairs to the current chat
+
+### The chat never starts a payment
+- **Found:** each "checkout" message opened a new Stripe session and reserved the stock again for about 30 minutes, on the classifier's word alone.
+- **Decision:** the chat links to the checkout page, and only a click there starts a payment. It shows no total, because a guest's server cart misses items added outside the chat.
+
+### No crash when the verifier is unhappy
+- **Found:** a "retry" verdict called a function that does not exist, so the shopper saw "Something went wrong".
+- **Decision:** remove the retry. It had never worked.
+
+### One shopper no longer freezes the others
+- **Found:** turning a message into search filters blocked the whole server while waiting for the model, and its backup needed an OpenAI key the project does not have.
+- **Decision:** wait without blocking, and search with the shopper's own words if the model fails. Database lookups still block, but briefly.
+
 ## 29 December 2026: putting it online
 
 ### Render, described in one file

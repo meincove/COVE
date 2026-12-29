@@ -73,17 +73,10 @@ type RecommendationsMeta = {
 };
 
 // Week 4: New metadata types
-interface CheckoutData {
-  paymentUrl: string;
-  checkoutPageUrl?: string;  // Week 4: Option to review cart
-  total?: number;
-  currency?: string;
-  checkoutId?: string;
-}
-
-interface CheckoutReadyMeta extends CheckoutData {
+interface CheckoutReadyMeta {
   kind: "checkout_ready";
-};
+  checkoutPageUrl: string;
+}
 
 type OrderHistoryMeta = {
   kind: "order_history";
@@ -709,13 +702,9 @@ const CoveChatWidget = forwardRef<{
 
     // Week 4: Checkout ready
     if (data.kind === "checkout_ready" && data.checkout) {
-      // Week 4: Store checkout options for user to choose
       const checkoutMeta: CheckoutReadyMeta = {
         kind: "checkout_ready",
-        paymentUrl: data.checkout.paymentUrl,
-        checkoutPageUrl: data.checkout.checkoutPageUrl || "/checkoutpage",
-        total: data.checkout.total || 0,
-        currency: data.checkout.currency || "EUR",
+        checkoutPageUrl: data.checkout.checkoutPageUrl,
       };
 
       const aiMsg: ChatMessage = {
@@ -1051,10 +1040,7 @@ const CoveChatWidget = forwardRef<{
             content: checkout.answer || 'Your checkout is ready!',
             meta: {
               kind: 'checkout_ready',
-              paymentUrl: checkout.paymentUrl,
               checkoutPageUrl: checkout.checkoutPageUrl,
-              total: checkout.total,
-              currency: checkout.currency,
             },
           }
         ];
@@ -1065,10 +1051,7 @@ const CoveChatWidget = forwardRef<{
         kind: 'checkout_ready',
         meta: {
           kind: 'checkout_ready',
-          paymentUrl: checkout.paymentUrl,
           checkoutPageUrl: checkout.checkoutPageUrl,
-          total: checkout.total,
-          currency: checkout.currency,
         }
       });
     }
@@ -1424,20 +1407,14 @@ const CoveChatWidget = forwardRef<{
                       </div>
                     )}
 
-                    {/* Week 4: Checkout choice buttons */}
+                    {/* Payment starts on the checkout page */}
                     {checkoutMeta && (
                       <div className="mt-3 space-y-2">
                         <button
-                          onClick={() => window.location.href = (checkoutMeta.checkoutPageUrl || '/checkoutpage')}
+                          onClick={() => window.location.href = checkoutMeta.checkoutPageUrl}
                           className="block w-full px-4 py-2 text-center rounded-lg border border-gray-300 text-gray-900 dark:text-gray-100 font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition"
                         >
-                          📋 Review Cart First
-                        </button>
-                        <button
-                          onClick={() => window.open(checkoutMeta.paymentUrl, '_blank')}
-                          className="block w-full px-4 py-2 text-center rounded-lg bg-green-500 text-white font-medium hover:bg-green-400 transition"
-                        >
-                          💳 Proceed to Payment ({checkoutMeta.currency || 'EUR'} {(checkoutMeta.total || 0).toFixed(2)})
+                          Review bag and pay
                         </button>
                       </div>
                     )}

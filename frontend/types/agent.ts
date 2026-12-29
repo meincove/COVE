@@ -35,14 +35,6 @@ export type AgentResponseKind =
   | "order_history"       // NEW - Week 4
   | "email_confirmed";    // NEW - Week 4
 
-// Week 4: Checkout metadata
-export type CheckoutData = {
-  paymentUrl: string;
-  total: number;
-  currency: string;
-  checkoutId?: string;
-};
-
 // Week 4: Order metadata
 export type Order = {
   orderId: number;
@@ -76,13 +68,7 @@ export type AgentResponse = {
   items?: AgentItem[];
   citations?: any[];
   cart_payload?: AgentCartPayload;
-  checkout?: {  // Week 4
-    paymentUrl: string;
-    checkoutPageUrl?: string;
-    total?: number;
-    currency?: string;
-    checkoutId?: string;
-  };
+  checkout?: { checkoutPageUrl: string };  // payment starts on that page, never in the chat
   thinking_steps?: Array<{  // Week 4: Agentic - visible reasoning
     icon: string;
     status: string;
