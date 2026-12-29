@@ -436,7 +436,8 @@ CRITICAL RULES FOR BANS:
                 "num_outfits": num_outfits,
                 "is_outfit": True,
                 "is_multi_outfit": True,
-                "total_cost": outfit_total if num_outfits == 1 else (sum(it.get("price", 0) for it in all_outfit_items) / num_outfits),
+                # The message and the board both present the first outfit.
+                "total_cost": sum(it.get("price") or 0 for it in all_outfit_items if it["outfit_id"] == all_outfit_items[0]["outfit_id"]),
                 "budget_max": budget_max
             },
             reasoning=f"Generated {num_outfits} outfits using category-aware search.",
