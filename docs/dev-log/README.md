@@ -1,0 +1,1 @@
+Notes written while building Cove, kept as history. Many describe plans or older designs (Neo4j, for example) that the code no longer uses. For the current state, see the main README and `docs/DECISION_LOG.md`.
